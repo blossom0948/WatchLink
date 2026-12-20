@@ -27,8 +27,8 @@
 | Android Watch-style navigation build | PASS, 내 시계·기능·발견하기, 캘린더·날씨·연락처 화면 compile |
 | GitHub Release updater parsing | PASS, 4 tests for numeric versions, APK asset selection, checksum, host validation |
 | Android PackageInstaller update handoff | PASS, compile. Galaxy install confirmation not run |
-| GitHub latest Release + anonymous APK download | PASS, publication follows source push |
-| Downloaded APK identity/signature | PASS, app version 0.3.0 build artifact created with same local debug keystore |
+| GitHub latest Release + anonymous APK download | PASS, v0.3.0, 35,662,154 bytes, SHA-256 matches release digest |
+| Downloaded APK identity/signature | PASS, `dev.watchlink.app` v0.3.0, signer matches v0.2.0 |
 | iPhone 13 mini Apple Watch app inspection | PASS, physical built-in app opened. No paired watch, so My Watch settings unavailable |
 | iPhone 13 mini test peer install and launch | PASS, developer tool only |
 

@@ -1,13 +1,15 @@
 # 빌드 기록
 
-## 2026-12-21 · 00:29 KST
+## 2026-12-21 · 00:33 KST
 
 | 명령/검사 | 결과 | 범위 |
 |---|---|---|
 | `./scripts/test.sh` | PASS · exit 0 | Android 15 tests, watchOS/iOS compile, Swift 21 fixtures, Python 11 tests |
 | 캘린더·날씨·연락처 | PASS · compile/test | Galaxy UI, BLE payload, Watch screen/ACK; 실기기 데이터는 미검증 |
 | APK signing certificate | PASS | v0.2.0 공개 APK와 v0.3.0 APK SHA-256 signer digest 일치 |
-| GitHub v0.3.0 Release | PENDING | main source push 이후 APK 업로드 예정 |
+| GitHub v0.3.0 Release | PASS | `main` source commit `b6dc534`, `WatchLink-android.apk` public asset |
+| Anonymous APK download | PASS | 35,662,154 bytes, uploaded SHA-256 matches local APK |
+| Release app identity and signer | PASS | `dev.watchlink.app` v0.3.0, signer matches v0.2.0 |
 | Galaxy / Apple Watch 실기기 | NOT_RUN | 연결된 테스트 기기 없음 |
 
 ## 2026-12-21 · 00:13 KST
