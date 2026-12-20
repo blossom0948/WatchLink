@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "fixture-camera-001",
+  "type": "camera_command",
+  "timestamp": 1700000000000,
+  "ttlMs": 10000,
+  "payload": {
+    "action": "shutter"
+  }
+}

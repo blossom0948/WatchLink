@@ -48,11 +48,15 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 - `call_state`, `call_command`
 - `health`, `battery`
 - `music_command`, `find_phone`, `find_watch`
+- `calendar_snapshot`, `weather_snapshot`, `contacts_snapshot`
+- `camera_command` with `action: shutter`
 - `ping`, `ack`, `result`
 
 `health.payload.kind`는 `steps`, `heartRate`, `distance`, `activeCalories` 중 하나입니다. 각 샘플에는 원본 UUID, 시각, 숫자 값과 가능한 device 정보를 담습니다. `settings_patch`는 WatchLink 앱의 `hideNotificationContent` 값과 revision을 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달하며 워치에서 오프라인 중 변경한 값은 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
 
 `find_phone`은 Galaxy의 알림음 재생 요청이고 `find_watch`는 워치 앱의 notification haptic 요청입니다. 양쪽 모두 API 호출 요청 결과를 표시합니다. 실제 소리·햅틱이 사용자에게 전달됐는지는 기기 설정과 실기기 상태에 따라 별도 확인이 필요합니다.
+
+`camera_command`는 Galaxy에서 WatchLink CameraX 화면이 전경에 있을 때에만 shutter 요청을 실행합니다. 촬영 성공 시 `camera_saved`, 화면이 닫혔을 때 `camera_not_open`, 촬영 실패 시 `camera_failed` 결과를 회신합니다. Samsung Camera 앱은 제어하지 않습니다.
 
 v1 schema는 알려진 메시지 type을 열거하고 Android/Swift/Python validator는 알 수 없는 type을 거부합니다. 공통 fixtures는 envelope validation을 확인합니다. payload 내부의 Health Connect 저장 결과와 설정의 실기기 반영은 별도의 권한 및 기기 검증이 필요합니다.
 

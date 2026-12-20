@@ -19,7 +19,7 @@
 | Android Calendar Provider 일정 조회 | `READ_CALENDAR`를 사용자가 승인해야 함 | PUBLIC_API | 다음 7일에서 최대 8개 제목/시각을 워치로 보냄. 실기기 데이터 확인 전 |
 | Open-Meteo 도시 검색 및 현재 날씨 | 도시 검색 API 사용 | PUBLIC_API | 수동 도시 선택과 새로고침, 위치 권한 없음. 네트워크/지역 응답은 실기기 확인 전 |
 | Android 연락처 선택기 | 사용자가 ACTION_PICK에서 전화번호를 선택 | PUBLIC_API | 전체 주소록 권한 없이 최대 20개 공유. 워치 발신은 Galaxy 확인 알림으로 요청 |
-| Galaxy CameraX 원격 셔터 | 미구현 | NOT_TESTED | Galaxy 앱 내 카메라 preview/session과 워치 명령 연결이 남음 |
+| WatchLink Galaxy CameraX 원격 셔터 | `CAMERA` 권한과 WatchLink 카메라 화면 foreground 필요 | PUBLIC_API | Watch 셔터 요청, MediaStore 저장, BLE response 구현. 실제 Galaxy 카메라 테스트 전. Samsung Camera 앱은 제어하지 않음 |
 | Android → Watch 햅틱 찾기 | 앱 BLE 연결 필요 | PUBLIC_API | 워치에서 notification haptic 요청 후 결과 회신. 손목에서 감지되는지는 미검증 |
 | WatchLink 알림 개인정보 설정 | 양쪽 앱 페어링 시 동기화 | PUBLIC_API | 앱 내부 숨김 설정만 적용. Apple Watch 시스템 설정은 변경하지 않음 |
 | HealthKit 실기기 수집 | NOT_TESTED | NOT_TESTED | SE 2 실기기 및 HealthKit consent 필요 |

@@ -1,5 +1,16 @@
 # 빌드 기록
 
+## 2026-12-21 · 00:40 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android 16 tests, watchOS/iOS compile, Swift 22 fixtures, Python 11 tests |
+| CameraX shutter path | PASS · compile/test | Android preview/save path, foreground-only BLE shutter request, watchOS command/ACK UI |
+| Android APK metadata | PASS | `dev.watchlink.app` v0.4.0, versionCode 4 |
+| v0.3.0 signing certificate comparison | PASS | Both APK signer SHA-256: `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| GitHub v0.4.0 Release | PENDING | Source push and APK verification are next |
+| Galaxy / Apple Watch camera | NOT_RUN | Physical camera and watch unavailable for end-to-end test |
+
 ## 2026-12-21 · 00:33 KST
 
 | 명령/검사 | 결과 | 범위 |

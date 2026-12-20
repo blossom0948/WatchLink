@@ -10,7 +10,7 @@ enum Wire {
         "notification", "notification_remove", "reply", "snooze",
         "call_state", "call_command", "unpair", "health", "battery",
         "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
-        "calendar_snapshot", "weather_snapshot", "contacts_snapshot"
+        "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command"
     ]
 
     static func message(_ type: String, _ payload: [String: Any] = [:], ttlMs: Int? = nil) -> [String: Any] {

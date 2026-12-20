@@ -18,7 +18,7 @@ object Protocol {
         "notification", "notification_remove", "reply", "snooze",
         "call_state", "call_command", "unpair", "health", "battery",
         "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
-        "calendar_snapshot", "weather_snapshot", "contacts_snapshot"
+        "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command"
     )
 
     fun message(type: String, payload: JSONObject = JSONObject()): JSONObject = JSONObject()

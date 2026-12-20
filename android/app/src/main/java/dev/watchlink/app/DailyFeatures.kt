@@ -1,13 +1,21 @@
 package dev.watchlink.app
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.view.CameraController
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,17 +32,24 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +62,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.Date
 import java.util.UUID
+import java.text.SimpleDateFormat
 import kotlin.math.roundToInt
 
 internal data class CalendarEventSummary(val title: String, val startMs: Long, val endMs: Long)
@@ -573,6 +590,135 @@ fun ContactsPage(context: Context) {
                         }) { Text("삭제") }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun CameraPage(activity: MainActivity) {
+    var cameraGranted by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("WatchLink 카메라를 열어 워치 셔터를 준비합니다.") }
+    var cameraForeground by remember { mutableStateOf(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    val state by LinkRuntime.state.collectAsState()
+    val controller = remember(activity) {
+        LifecycleCameraController(activity).apply {
+            cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+            setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraGranted = granted
+        status = if (granted) "카메라 준비 중…" else "카메라 권한이 없어 미리보기와 촬영을 사용할 수 없습니다."
+    }
+
+    fun capture(requestId: String? = null) {
+        if (!cameraGranted || busy) {
+            if (requestId != null) LinkRuntime.send("result", JSONObject().put("for", requestId).put("status", "camera_busy"))
+            return
+        }
+        busy = true
+        status = "촬영 중…"
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "WatchLink_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg")
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchLink")
+        }
+        val output = ImageCapture.OutputFileOptions.Builder(
+            activity.contentResolver,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values,
+        ).build()
+        controller.takePicture(output, ContextCompat.getMainExecutor(activity), object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                busy = false
+                status = "사진을 Pictures/WatchLink에 저장했습니다."
+                requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_saved")) }
+            }
+
+            override fun onError(error: ImageCaptureException) {
+                busy = false
+                status = error.message?.let { "촬영 실패 · $it" } ?: "촬영하지 못했습니다."
+                requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_failed")) }
+            }
+        })
+    }
+
+    DisposableEffect(controller, cameraGranted) {
+        var observer: LifecycleEventObserver? = null
+        if (cameraGranted) {
+            controller.bindToLifecycle(activity)
+            observer = LifecycleEventObserver { _, _ ->
+                val active = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                cameraForeground = active
+                LinkRuntime.cameraPageActive = active
+            }
+            activity.lifecycle.addObserver(observer)
+            cameraForeground = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            LinkRuntime.cameraPageActive = cameraForeground
+        } else LinkRuntime.cameraPageActive = false
+        onDispose {
+            observer?.let(activity.lifecycle::removeObserver)
+            LinkRuntime.cameraPageActive = false
+            controller.unbind()
+        }
+    }
+    LaunchedEffect(cameraGranted, state.paired, cameraForeground) {
+        if (cameraGranted && state.paired && cameraForeground)
+            LinkRuntime.send("result", JSONObject().put("status", "camera_ready"))
+    }
+    LaunchedEffect(cameraGranted) {
+        if (cameraGranted) LinkRuntime.cameraShutterRequests.collect { request -> capture(request.messageId) }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        GroupCard {
+            SectionLabel("WatchLink 카메라")
+            Text("워치 셔터를 쓰는 동안 이 화면을 Galaxy에 열어 두세요. 촬영 사진은 Pictures/WatchLink에 저장됩니다.",
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            if (cameraGranted) {
+                AndroidView(
+                    factory = { context -> PreviewView(context).apply {
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                        this.controller = controller
+                    } },
+                    update = { it.controller = controller },
+                    modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(18.dp)),
+                )
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = { capture() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(17.dp),
+                ) { Text(if (busy) "촬영 중…" else "Galaxy에서 직접 촬영") }
+                OutlinedButton(
+                    onClick = { LinkRuntime.send("result", JSONObject().put("status", "camera_ready")) },
+                    enabled = state.paired,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text(if (state.paired) "워치 셔터 연결됨" else "워치 연결 대기") }
+            } else {
+                Button(
+                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(17.dp),
+                ) { Text("카메라 권한 허용") }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(status, style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (state.lastResult == "camera_saved") {
+            GroupCard {
+                Text("워치 원격 촬영이 완료되었습니다.",
+                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
             }
         }
     }

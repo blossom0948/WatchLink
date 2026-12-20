@@ -20,6 +20,7 @@
 | 다음 7일 캘린더 제목·시간 공유 | 예 | Android 권한 요청, 일정 조회, BLE snapshot, 워치 목록 및 ACK 코드 빌드. 실기기 미검증 |
 | 도시 검색과 현재 날씨 공유 | 예 | Open-Meteo 요청, 저장 도시 갱신, BLE snapshot, 워치 화면 및 ACK 빌드. 네트워크 실기기 미검증 |
 | 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
+| WatchLink CameraX 원격 셔터 | 예 | CAMERA 권한, foreground preview, MediaStore 저장, foreground 전용 암호화 워치 명령 및 응답 빌드. Galaxy 카메라 하드웨어 미검증 |
 | 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
 | Apple Watch 앱 참고 Android 화면 | 예 | 내 시계·기능·발견하기 탐색과 기능 카드 구현, 빌드/단위 테스트 통과. 새 화면 에뮬레이터 렌더는 System UI ANR로 보류 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
@@ -27,7 +28,7 @@
 | APNs 중계, 원격 서버 | 아니요 | 테스트용 loopback in-memory relay stub만 있음. APNs/FCM은 없음 |
 | BLE/relay 전달 전환과 중복 억제 | 일부 | fake transport와 TTL/ACK 로컬 실험기만 있음. 앱 통합은 없음 |
 | iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |
-| Galaxy 카메라 원격 촬영 | 아니요 | Android 앱 안에서 CameraX preview와 shutter session을 구현해야 함. 외부 카메라 앱은 원격 셔터 API를 제공하지 않음 |
+| Samsung Camera 앱 원격 셔터 | 아니요 | 워치 셔터는 WatchLink CameraX 화면에 연결됨. Samsung Camera 앱 연동은 미구현 |
 | 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | 버튼 제어와 음성 전달은 별개 기능 |
 
 ## 백그라운드 BLE

@@ -24,6 +24,7 @@ import android.os.IBinder
 import android.os.ParcelUuid
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.json.JSONObject
 import java.util.ArrayDeque
 import java.util.UUID
@@ -45,6 +46,9 @@ data class LinkState(
 object LinkRuntime {
     val state = MutableStateFlow(LinkState())
     val observedPackages = MutableStateFlow<Set<String>>(emptySet())
+    data class CameraShutterRequest(val messageId: String)
+    val cameraShutterRequests = MutableSharedFlow<CameraShutterRequest>(extraBufferCapacity = 8)
+    @Volatile var cameraPageActive: Boolean = false
     @Volatile var service: BleLinkService? = null
     fun send(type: String, payload: JSONObject = JSONObject(), ttlMs: Long? = null) {
         val message = Protocol.message(type, payload)
@@ -289,6 +293,19 @@ class BleLinkService : Service(), TransportEngine {
                 .put("for", id).put("status", dailyControls.findPhone())))
             "music_command" -> sendSecure(Protocol.message("result", JSONObject()
                 .put("for", id).put("status", dailyControls.music(p.optString("action")))))
+            "camera_command" -> {
+                val action = p.optString("action")
+                val status = when {
+                    action != "shutter" -> "camera_unsupported"
+                    !LinkRuntime.cameraPageActive -> "camera_not_open"
+                    LinkRuntime.cameraShutterRequests.subscriptionCount.value == 0 -> "camera_busy"
+                    !LinkRuntime.cameraShutterRequests.tryEmit(LinkRuntime.CameraShutterRequest(id)) -> "camera_busy"
+                    else -> null
+                }
+                status?.let {
+                    sendSecure(Protocol.message("result", JSONObject().put("for", id).put("status", it)))
+                }
+            }
             "unpair" -> {
                 pairing.resetTrust()
                 update { it.copy(status = "WatchLink 연결 해제", paired = false, sas = null) }

@@ -34,6 +34,7 @@ struct WatchLinkWatchApp: App {
                         NavigationLink("캘린더") { CalendarView(link: link) }
                         NavigationLink("날씨") { WeatherView(link: link) }
                         NavigationLink("연락처") { SharedContactsView(link: link) }
+                        NavigationLink("Galaxy 카메라") { CameraRemoteView(link: link) }
                     }
                     Section("기기") {
                         Label("워치 배터리", systemImage: "battery.75")
@@ -288,5 +289,29 @@ private struct ContactDetailView: View {
                 }
             }
         }.navigationTitle("연락처")
+    }
+}
+
+private struct CameraRemoteView: View {
+    @ObservedObject var link: WatchLinkManager
+    var body: some View {
+        List {
+            Section("Galaxy 카메라") {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 34, weight: .medium))
+                    .foregroundStyle(.tint)
+                    .frame(maxWidth: .infinity)
+                Text(link.cameraStatus)
+                    .font(.caption)
+                Button {
+                    link.requestCameraShutter()
+                } label: {
+                    Label("사진 촬영", systemImage: "camera.shutter.button")
+                }
+                .disabled(!link.isPaired)
+                Text("먼저 Galaxy에서 WatchLink 카메라 화면을 열어 주세요. 촬영 사진은 Galaxy에 저장됩니다.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }.navigationTitle("카메라 셔터")
     }
 }

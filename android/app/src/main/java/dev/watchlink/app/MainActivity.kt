@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class MainTab(val label: String) {
     Link("내 시계"), Notifications("알림"), Calls("전화"), Health("건강"), Settings("설정"),
-    Calendar("캘린더"), Weather("날씨"), Contacts("연락처"),
+    Calendar("캘린더"), Weather("날씨"), Contacts("연락처"), Camera("카메라"),
     Gallery("기능"), Discover("발견하기")
 }
 
@@ -367,6 +367,7 @@ private fun WatchLinkScreen(activity: MainActivity) {
                         MainTab.Calendar -> CalendarPage(activity)
                         MainTab.Weather -> WeatherPage(activity)
                         MainTab.Contacts -> ContactsPage(activity)
+                        MainTab.Camera -> CameraPage(activity)
                         }
                 }
             }
@@ -400,6 +401,7 @@ private fun PageHeading(tab: MainTab, onBack: () -> Unit) {
         MainTab.Calendar -> "다음 7일 일정을 워치로"
         MainTab.Weather -> "도시 날씨를 워치로"
         MainTab.Contacts -> "직접 고른 연락처만 공유"
+        MainTab.Camera -> "Galaxy 카메라 원격 셔터"
         MainTab.Gallery -> "WatchLink 기능을 둘러보세요"
         MainTab.Discover -> "처음 연결하는 방법과 지원 범위"
     }
@@ -434,6 +436,7 @@ private fun LinkPage(
             HomeRoute("캘린더", "다음 7일 일정 제목과 시간만 공유", MainTab.Calendar),
             HomeRoute("날씨", "도시를 선택해 현재 날씨 공유", MainTab.Weather),
             HomeRoute("연락처", "직접 선택한 번호를 워치에 공유", MainTab.Contacts),
+            HomeRoute("카메라", "WatchLink 화면에서 워치 셔터로 촬영", MainTab.Camera),
             HomeRoute("개인정보 및 연결 진단", "알림 가리기, 권한, 연결 정보", MainTab.Settings),
         )
     }
@@ -559,6 +562,7 @@ private fun HomeRouteRow(route: HomeRoute, onClick: () -> Unit) {
         MainTab.Calendar -> Color(0xFF5856D6)
         MainTab.Weather -> Color(0xFF5AC8FA)
         MainTab.Contacts -> Color(0xFFAF52DE)
+        MainTab.Camera -> Color(0xFF007AFF)
         MainTab.Link -> MaterialTheme.colorScheme.primary
         MainTab.Gallery -> Color(0xFFAF52DE)
         MainTab.Discover -> Color(0xFF5E5CE6)
@@ -590,6 +594,7 @@ private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
     val calendar = HomeRoute("캘린더", "다음 7일 일정 공유", MainTab.Calendar)
     val weather = HomeRoute("날씨", "선택한 도시의 현재 날씨", MainTab.Weather)
     val contacts = HomeRoute("연락처", "직접 고른 번호만 워치에 공유", MainTab.Contacts)
+    val camera = HomeRoute("카메라 리모컨", "WatchLink 화면에서 원격 셔터", MainTab.Camera)
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         GroupCard {
@@ -632,7 +637,9 @@ private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
             FeatureTile(contacts, "선택 공유", Color(0xFFAF52DE), Modifier.weight(1f)) {
                 onNavigate(contacts.tab)
             }
-            Spacer(Modifier.weight(1f))
+            FeatureTile(camera, "CameraX", Color(0xFF007AFF), Modifier.weight(1f)) {
+                onNavigate(camera.tab)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureTile(calls, "OS 지원 확인 필요", Color(0xFF34C759), Modifier.weight(1f)) {
@@ -1165,6 +1172,18 @@ private fun NavigationGlyph(tab: MainTab, color: Color, size: androidx.compose.u
                 path.cubicTo(this.size.width * .64f, this.size.height * .53f, this.size.width * .78f, this.size.height * .61f,
                     this.size.width * .80f, this.size.height * .84f)
                 drawPath(path, color, style = Stroke(line, cap = StrokeCap.Round))
+            }
+            MainTab.Camera -> {
+                val left = this.size.width * .14f
+                val top = this.size.height * .28f
+                val width = this.size.width * .72f
+                val height = this.size.height * .52f
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
+                    androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(line * 2f), style = Stroke(line))
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(left + width * .14f, top - height * .15f),
+                    androidx.compose.ui.geometry.Size(width * .31f, height * .18f), androidx.compose.ui.geometry.CornerRadius(line), style = Stroke(line))
+                drawCircle(color, width * .17f,
+                    androidx.compose.ui.geometry.Offset(left + width * .60f, top + height * .52f), style = Stroke(line))
             }
             MainTab.Gallery -> {
                 val box = this.size.width * 0.31f

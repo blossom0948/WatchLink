@@ -37,4 +37,10 @@ class DailyFeaturesTest {
         assertEquals("Open-Meteo", payload.getString("source"))
         assertEquals("맑은 밤", weatherCodeLabel(0, false))
     }
+
+    @Test fun cameraShutterCommandUsesKnownSecureProtocolType() {
+        val message = Protocol.message("camera_command", org.json.JSONObject().put("action", "shutter"))
+        assertTrue(Protocol.valid(message, message.getLong("timestamp")))
+        assertEquals("shutter", message.getJSONObject("payload").getString("action"))
+    }
 }

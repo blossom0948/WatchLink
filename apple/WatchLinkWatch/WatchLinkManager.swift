@@ -62,6 +62,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     @Published var weatherStatus = "Galaxy에서 도시 날씨를 공유해 주세요"
     @Published var sharedContacts: [WatchSharedContact] = []
     @Published var contactsStatus = "Galaxy에서 연락처를 선택해 공유해 주세요"
+    @Published var cameraStatus = "Galaxy 카메라 화면을 열어 주세요"
     private var settingsSyncPending = false
 
     private var central: CBCentralManager?
@@ -262,7 +263,10 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
             }
             contactsStatus = "\(sharedContacts.count)명 · Galaxy에서 동기화됨"
             sendSecure(Wire.message("result", ["for": id, "status": "contacts_received", "count": sharedContacts.count]))
-        case "result": lastResult = payload["status"] as? String
+        case "result":
+            let result = payload["status"] as? String ?? ""
+            lastResult = result
+            if result.hasPrefix("camera_") { cameraStatus = cameraResultLabel(result) }
         case "find_watch":
             WKInterfaceDevice.current().play(.notification)
             sendSecure(Wire.message("result", ["for": id, "status": "워치 햅틱 재생 요청됨"]))
@@ -340,6 +344,11 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         sendSecure(Wire.message("call_command", ["action": "dial", "number": value], ttlMs: 10_000))
     }
     func findPhone() { sendSecure(Wire.message("find_phone", ttlMs: 10_000)) }
+    func requestCameraShutter() {
+        guard pairing.ready else { return }
+        cameraStatus = "Galaxy에 셔터 요청 전송 중"
+        sendSecure(Wire.message("camera_command", ["action": "shutter"], ttlMs: 10_000))
+    }
     func music(_ action: String) {
         sendSecure(Wire.message("music_command", ["action": action], ttlMs: 10_000))
     }
@@ -377,5 +386,16 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         guard !writing, !sendQueue.isEmpty, let peripheral, let phoneRX else { return }
         writing = true
         peripheral.writeValue(sendQueue.removeFirst(), for: phoneRX, type: .withResponse)
+    }
+}
+
+private func cameraResultLabel(_ status: String) -> String {
+    switch status {
+    case "camera_ready": return "Galaxy 카메라 준비됨"
+    case "camera_saved": return "사진이 Galaxy에 저장되었습니다"
+    case "camera_not_open": return "먼저 Galaxy에서 WatchLink 카메라를 열어 주세요"
+    case "camera_busy": return "카메라가 촬영 중입니다. 잠시 뒤 다시 시도해 주세요"
+    case "camera_failed": return "Galaxy 카메라 촬영에 실패했습니다"
+    default: return "카메라 요청을 처리하지 못했습니다"
     }
 }
