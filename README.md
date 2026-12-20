@@ -11,7 +11,7 @@ Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watc
 | iPhone test peer SwiftUI 빌드 | 완료 |
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
-| 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 저장소 연결, 4개 단위 테스트 통과. Release APK 준비 중 |
+| 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
 | Android 버전 | 0.2.0 · versionCode 2 |
 | 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
@@ -73,7 +73,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 첫 공개 Release에 현재 APK를 올리면 앱에서 최신 버전을 조회합니다. 이후 안정 Release에 `WatchLink-android.apk` 파일과 `v0.2.1` 같은 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 현재 [v0.2.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.2.0)에 APK를 올렸습니다. 이후 안정 Release에 `WatchLink-android.apk` 파일과 `v0.2.1` 같은 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 

@@ -27,6 +27,8 @@
 | Android Watch-style navigation build | PASS, 내 시계·기능·발견하기와 기능 카드 compile |
 | GitHub Release updater parsing | PASS, 4 tests for numeric versions, APK asset selection, checksum, host validation |
 | Android PackageInstaller update handoff | PASS, compile. Galaxy install confirmation not run |
+| GitHub latest Release + anonymous APK download | PASS, v0.2.0, 35,393,722 bytes, SHA-256 matches API digest |
+| Downloaded APK identity/signature | PASS, `dev.watchlink.app` v0.2.0, signer digest matches uploaded artifact |
 | iPhone 13 mini Apple Watch app inspection | PASS, physical built-in app opened. No paired watch, so My Watch settings unavailable |
 | iPhone 13 mini test peer install and launch | PASS, developer tool only |
 
@@ -38,7 +40,7 @@ iPhone 13 mini에서 기본 Apple Watch 앱을 직접 열었습니다. **내 시
 
 새 Android 탐색 구조는 빌드와 단위 테스트를 통과했습니다. 렌더 확인을 위해 연 medium_phone emulator가 Google system services와 System UI ANR 상태를 보여 화면 확인을 중단했습니다. 현재 구조의 실기기 시각 검증은 Galaxy가 연결된 뒤 필요합니다.
 
-업데이트 확인, Release APK 파싱과 버전 비교는 단위 테스트했습니다. GitHub Release URL을 앱에 연결했으나 첫 Release APK 게시 전이라 원격 APK 다운로드 및 서명 일치 확인은 아직 실행하지 않았습니다. ADB에는 Android 기기가 연결되어 있지 않아 Galaxy PackageInstaller UX도 미검증입니다.
+업데이트 확인과 Release APK 파싱·버전 비교는 단위 테스트했습니다. 공개 최신 Release API 조회, APK 익명 다운로드와 SHA-256을 직접 대조했고 package ID, 버전, signer digest도 확인했습니다. ADB에는 Android 기기가 연결되어 있지 않아 Galaxy PackageInstaller UX는 미검증입니다.
 
 ## 빌드 알림
 

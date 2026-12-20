@@ -1,5 +1,17 @@
 # 빌드 기록
 
+## 2026-12-21 · 00:13 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| GitHub main push | PASS | `blossom0948/WatchLink`, commit `cbd8ac0` |
+| GitHub Release v0.2.0 | PASS | `WatchLink-android.apk` 공개 업로드 |
+| latest Release API | PASS | 안정 v0.2.0 및 APK asset 조회 |
+| 익명 Release APK download | PASS | 35,393,722 bytes, GitHub SHA-256 digest 일치 |
+| PackageInstaller Galaxy UI | NOT_RUN | Android 실기기 ADB 연결 없음 |
+
+## 2026-12-21 · 00:11 KST
+
 ## 2026-12-21 · 00:11 KST
 
 | 명령/검사 | 결과 | 범위 |
