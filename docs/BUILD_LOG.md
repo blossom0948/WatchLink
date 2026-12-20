@@ -8,7 +8,9 @@
 | CameraX shutter path | PASS · compile/test | Android preview/save path, foreground-only BLE shutter request, watchOS command/ACK UI |
 | Android APK metadata | PASS | `dev.watchlink.app` v0.4.0, versionCode 4 |
 | v0.3.0 signing certificate comparison | PASS | Both APK signer SHA-256: `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
-| GitHub v0.4.0 Release | PENDING | Source push and APK verification are next |
+| GitHub v0.4.0 Release | PASS | `main` source commit `989f521`, `WatchLink-android.apk` public asset |
+| Anonymous APK download | PASS | 43,349,736 bytes, local SHA-256 matches release digest |
+| Release app identity and signer | PASS | `dev.watchlink.app` v0.4.0, signer matches v0.3.0 |
 | Galaxy / Apple Watch camera | NOT_RUN | Physical camera and watch unavailable for end-to-end test |
 
 ## 2026-12-21 · 00:33 KST
