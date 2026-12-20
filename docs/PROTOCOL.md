@@ -46,13 +46,17 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 
 - `notification`, `notification_remove`, `reply`, `snooze`
 - `call_state`, `call_command`
-- `health`, `battery`
+- `health`, `health_ack`, `battery`
 - `music_command`, `find_phone`, `find_watch`
 - `calendar_snapshot`, `weather_snapshot`, `contacts_snapshot`
 - `camera_command` with `action: shutter`
 - `ping`, `ack`, `result`
 
-`health.payload.kind`는 `steps`, `heartRate`, `distance`, `activeCalories` 중 하나입니다. 각 샘플에는 원본 UUID, 시각, 숫자 값과 가능한 device 정보를 담습니다. `settings_patch`는 WatchLink 앱의 `hideNotificationContent` 값과 revision을 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달하며 워치에서 오프라인 중 변경한 값은 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
+`health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `activeCalories`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 운동 경로는 보내지 않습니다.
+
+Galaxy는 Health Connect insert/delete 완료 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 성공 ACK를 받을 때만 저장합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 새 레코드 전송 범위는 최근 7일이며 버튼으로 시작합니다.
+
+`settings_patch`는 WatchLink 앱의 `hideNotificationContent` 값과 revision을 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달하며 워치에서 오프라인 중 변경한 값은 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
 
 `find_phone`은 Galaxy의 알림음 재생 요청이고 `find_watch`는 워치 앱의 notification haptic 요청입니다. 양쪽 모두 API 호출 요청 결과를 표시합니다. 실제 소리·햅틱이 사용자에게 전달됐는지는 기기 설정과 실기기 상태에 따라 별도 확인이 필요합니다.
 

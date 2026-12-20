@@ -136,3 +136,23 @@ Series 7 GPS를 현재 제품 목표로 명시하고 Galaxy만 휴대하는 Watc
 | background/reboot delivery timing | NOT_RUN | requires a physical watch and the user's Galaxy |
 
 The independent watchOS app and Android foreground service still rely on Apple/Android scheduling, Bluetooth permissions, and OEM battery policy. The app-level BLE route avoids using iPhone as a daily relay after setup. It does not convert Apple's native phone or message service to the Galaxy SIM.
+
+## 2026-12-21 · 01:48 KST · WatchLink 0.6.0
+
+Health transfer now uses HealthKit anchored queries for seven record types. It carries deletions, converts Apple blood oxygen from fractional percent to 0–100 percent, and commits each type's anchor only after Galaxy Health Connect acknowledges all writes/deletes. The Galaxy app displays today's granted health records and handles oxygen saturation, sleep stages, and exercise sessions. Source IDs are retained for retry deduplication. Sleep currently stores one HealthKit stage sample per Health Connect session, and workout routes are not transferred.
+
+Incoming Galaxy notifications now request watchOS local alerts when the WatchLink app is backgrounded and play a Watch haptic while it is foregrounded. The watchOS `bluetoothAlert` task is registered for GATT background alert delivery. Apple documents a shared budget of up to five background scans/timely alerts per rolling 24 hours, so this cannot guarantee unlimited or uninterrupted notification delivery.
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android unit tests | PASS · 18 tests |
+| watchOS and iOS test-peer generic builds | PASS · compile only |
+| Swift wire fixtures | PASS · 27 JSON fixtures |
+| Python transport/relay tests | PASS · 11 tests |
+| APK identity | `dev.watchlink.app` · v0.6.0 · versionCode 6 |
+| APK size / SHA-256 | 43,382,768 bytes · `b9f9ab52b057acf86de2745babcbee29077550c772132488afa309da135f97fd` |
+| APK signer | PASS · matches v0.5.0 digest |
+| Galaxy ↔ Series 7 GPS hardware test | NOT_RUN · requires both physical devices |
+
+Apple Watch native system settings, Apple initial activation without an iPhone, Galaxy SIM HFP audio routing, and APNs relay remain blocked by platform/API and signing/server requirements. Samsung Health UI ingestion still needs a physical Galaxy check.

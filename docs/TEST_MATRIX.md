@@ -10,7 +10,7 @@
 | Watch BLE | protocol unit tests only | Galaxy ↔ Series 7 GPS, app open / background | ACK, disconnect/reconnect, loss counters |
 | notification | fake fixture and local protocol | opted-in app test notification and RemoteInput | action capability, reply result; do not log content |
 | call control | fake call state/API permission checks | user-approved ordinary call test | Call ID state and endpoint, no auto-call |
-| Health Connect | 4-type permission screen and empty state | steps, heart rate, distance, active calories. Samsung Health UI separately | origin, record ID, data type, observed UI |
+| Health Connect | 7-type permission screen and empty state | steps, heart rate, distance, active calories, oxygen saturation, sleep, workout. Samsung Health UI separately | origin, record ID, data type, observed UI |
 | relay | loopback HTTP stub, TTL/dedup/ACK | separately approved APNs sandbox test | APNs response and watch visible alert |
 | iPhone-free setup | state machine and upstream audit | only separately approved, recoverable research | exact watch/build/host/transport/owner state |
 | long-running | fake clock, queue and stale command | screen-off, range-loss, 1/8/24-hour run | retry count, battery, duplicate and loss metrics |

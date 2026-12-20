@@ -15,8 +15,9 @@
 | 선택 앱 알림과 삭제 전달 | 예 | 에뮬레이터 화면 실행. Android 실알림 미검증 |
 | RemoteInput 답장, 알림 미루기 | 예 | 코드 빌드 확인. 원본 앱별 동작 미검증 |
 | Android 통화 상태와 버튼 요청 | 예 | Companion 등록과 실제 SIM 통화 미검증 |
-| HealthKit 걸음·심박·거리·활동 칼로리 읽기와 Health Connect 쓰기 | 예 | 양 앱 컴파일. HealthKit 및 Samsung Health 미검증 |
-| Health Connect 오늘 걸음·심박·거리·활동 칼로리 읽기 | 예 | 권한별 조회 코드 빌드. provider 데이터는 미검증 |
+| HealthKit 증분 변경·삭제와 Health Connect ACK 기반 저장 | 예 | 양쪽 앱 빌드. 실제 HealthKit 기록과 Samsung Health UI는 미검증 |
+| HealthKit 걸음·심박·거리·활동 칼로리·SpO₂·수면·운동 전송 | 예 | 7 record type 코드 빌드. 실제 센서 데이터와 권한은 미검증 |
+| Health Connect 오늘 7종류 기록 읽기 | 예 | 권한별 조회 코드 빌드. provider 데이터는 미검증 |
 | 다음 7일 캘린더 제목·시간 공유 | 예 | Android 권한 요청, 일정 조회, BLE snapshot, 워치 목록 및 ACK 코드 빌드. 실기기 미검증 |
 | 도시 검색과 현재 날씨 공유 | 예 | Open-Meteo 요청, 저장 도시 갱신, BLE snapshot, 워치 화면 및 ACK 빌드. 네트워크 실기기 미검증 |
 | 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
@@ -25,15 +26,15 @@
 | Apple Watch 앱 참고 Android 화면 | 예 | 내 시계·기능·발견하기 탐색과 기능 카드 구현, 빌드/단위 테스트 통과. 새 화면 에뮬레이터 렌더는 System UI ANR로 보류 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
 | 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
-| APNs 중계, 원격 서버 | 아니요 | 테스트용 loopback in-memory relay stub만 있음. APNs/FCM은 없음 |
+| APNs 중계, 원격 서버 | 아니요 | Apple push 권한·credential과 TLS server가 없어 local stub만 존재 |
 | BLE/relay 전달 전환과 중복 억제 | 일부 | fake transport와 TTL/ACK 로컬 실험기만 있음. 앱 통합은 없음 |
 | iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |
 | Samsung Camera 앱 원격 셔터 | 아니요 | 워치 셔터는 WatchLink CameraX 화면에 연결됨. Samsung Camera 앱 연동은 미구현 |
-| 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | 버튼 제어와 음성 전달은 별개 기능 |
+| 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | WatchLink GATT가 Galaxy SIM HFP 오디오 장치가 아니며 지원되는 연결 경로가 없음 |
 
 ## 백그라운드 BLE
 
-watchOS 앱에는 `UIBackgroundModes`의 `bluetooth-central`과 CoreBluetooth 상태 복원 식별자를 설정했습니다. 이는 OS가 백그라운드 BLE 처리를 허용하도록 구성한 상태입니다. 장시간 전달률, 앱 종료 후 복원, 워치와 Galaxy의 절전 동작은 실제 워치와 Galaxy에서 측정해야 합니다.
+watchOS 앱은 `UIBackgroundModes`의 `bluetooth-central`, CoreBluetooth 상태 복원, SwiftUI `bluetoothAlert` background task를 사용합니다. Apple 문서상 background scan과 timely Bluetooth alert가 rolling 24시간 예산을 공유하며 합산 5회까지만 사용할 수 있습니다. 실행 시점도 watchOS가 제한하므로 전체 알림을 실시간으로 계속 전달한다고 보장할 수 없습니다. 장시간 전달률과 앱 종료 후 복원은 실제 워치와 Galaxy에서 확인해야 합니다.
 
 Android는 `connectedDevice` 타입의 foreground service를 표시합니다. 사용자가 시스템 설정에서 앱을 강제 종료하거나 Bluetooth를 끄거나 Samsung 절전 정책이 실행되면 연결이 중단될 수 있습니다.
 
@@ -45,9 +46,10 @@ Android는 `connectedDevice` 타입의 foreground service를 표시합니다. �
 - `relay/server.py`는 loopback 전용 in-memory test stub입니다. APNs/FCM, TLS, authentication, Android/iPhone production integration이 없습니다.
 - `simulator/transport_lab.py`는 deterministic fake time과 packet model을 쓰는 unit harness입니다. RF, Android process lifecycle, watchOS scheduling을 재현하지 않습니다.
 - 공개 저장소 조사와 license 상태는 `docs/UPSTREAM_AUDIT.md`에 기록했습니다. upstream 코드는 복사하지 않았습니다.
-- HealthKit은 마지막 24시간에서 종류별 최대 100개 샘플만 읽습니다. 사용자가 버튼을 눌러 동기화합니다.
-- Health Connect 대시보드는 오늘 걸음·거리·활동 칼로리 집계와 오늘 중 최신 심박을 표시합니다. HealthKit 전송 원본과 같은 지표 경로가 아닙니다.
-- HealthKit HRV SDNN, 수면, 운동 세션은 현재 전달하지 않습니다. Health Connect RMSSD와 HealthKit SDNN은 같은 지표로 취급하지 않습니다.
+- HealthKit 동기화는 사용자가 버튼을 누를 때 실행되며, 유형별 최대 500개 변경을 쿼리하고 최대 8개 전송을 동시에 대기합니다. 새 기록은 최근 7일만 씁니다.
+- Health Connect 대시보드는 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동을 권한별로 표시합니다.
+- 수면 category sample 하나가 Health Connect session/stage 하나로 저장됩니다. 밤 단위 수면 세션 병합은 아직 하지 않습니다. 운동 경로도 전송하지 않습니다.
+- HealthKit HRV SDNN은 Health Connect RMSSD와 같은 지표로 취급하지 않아 전송하지 않습니다. ECG waveform은 Health Connect 대응 record가 없어 보내지 않습니다.
 - 앱을 다시 연결했을 때 기존 알림은 최신 40개까지만 다시 보냅니다.
 - 쓰기 권한을 허용해도 Samsung Health 화면에 표시되는 것은 별도 확인이 필요합니다.
 - 통화 제어는 Companion Device 등록과 Android 권한에 따라 사용할 수 없을 수 있습니다.

@@ -12,7 +12,7 @@ MAX_MESSAGE_BYTES = 8192
 KNOWN_V1_TYPES = {
     "hello", "secure", "ping", "ack", "result", "error", "unpair",
     "notification", "notification_remove", "reply", "snooze", "call_state",
-    "call_command", "health", "battery", "music_command", "find_phone", "find_watch",
+    "call_command", "health", "health_ack", "battery", "music_command", "find_phone", "find_watch",
     "settings_patch", "settings_result", "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command",
 }
 MAX_IN_FLIGHT = 8

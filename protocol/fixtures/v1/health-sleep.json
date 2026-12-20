@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000025",
+  "type": "health",
+  "timestamp": 1700000000000,
+  "ttlMs": 604800000,
+  "payload": {
+    "operation": "upsert",
+    "kind": "sleepSession",
+    "sourceId": "synthetic-sleep-fixture-1",
+    "startMs": 1699996400000,
+    "endMs": 1700000000000,
+    "stage": "deep",
+    "sourceName": "SIMULATED"
+  }
+}

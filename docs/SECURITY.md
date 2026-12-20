@@ -23,11 +23,11 @@
 
 ## 건강 데이터
 
-- 워치에서 사용자가 허용한 걸음 수, 심박, 이동 거리, 활동 칼로리의 최근 기록만 읽습니다.
-- Android Health Connect에는 4개 유형의 항목별 읽기·쓰기 권한을 선언합니다.
-- Android 앱은 사용자가 허용한 뒤 오늘의 걸음·거리·활동 칼로리 aggregate와 가장 최근 심박을 앱 내부에 표시합니다.
+- 워치에서 사용자가 허용한 걸음 수, 심박, 이동 거리, 활동 칼로리, 혈중 산소, 수면 단계, 운동 기록을 읽습니다. 신규 upsert는 최근 7일 범위만 전송합니다.
+- Android Health Connect에는 일곱 유형의 항목별 읽기·쓰기 권한을 선언합니다.
+- Android 앱은 사용자가 허용한 오늘 기록을 앱 내부에 표시합니다.
 - 이 앱에는 네트워크 전송 구현이 없습니다. 기록은 WatchLink BLE를 거쳐 이 Galaxy의 Health Connect에 기록됩니다.
-- Health Connect 기록에는 원본 샘플 UUID를 기반으로 한 `clientRecordId`를 넣어 재동기화 시 중복을 줄입니다.
+- Health Connect 기록에는 원본 HealthKit UUID 기반 `clientRecordId`를 넣습니다. 성공 ACK를 받은 뒤에만 HealthKit anchor를 저장합니다. 연결 중단이나 프로세스 재시작 뒤 사용자가 다시 동기화하면 동일 원본 ID를 사용해 재전송합니다.
 
 ## 보안 범위
 

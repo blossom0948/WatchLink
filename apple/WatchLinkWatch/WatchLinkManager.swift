@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import CoreBluetooth
 import WatchKit
+import UserNotifications
 
 struct MirroredNotification: Identifiable {
     let id: String
@@ -44,7 +45,7 @@ struct WatchSharedContact: Identifiable {
     let number: String
 }
 
-final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate, UNUserNotificationCenterDelegate {
     @Published var status = "연결되지 않음"
     @Published var batteryPercent: Int?
     @Published var sas: String?
@@ -63,7 +64,9 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     @Published var sharedContacts: [WatchSharedContact] = []
     @Published var contactsStatus = "Galaxy에서 연락처를 선택해 공유해 주세요"
     @Published var cameraStatus = "Galaxy 카메라 화면을 열어 주세요"
+    @Published var notificationPermissionStatus = "워치 알림 허용 전"
     private var settingsSyncPending = false
+    private var appVisible = false
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
@@ -79,6 +82,8 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
 
     func start() {
         guard central == nil else { return }
+        UNUserNotificationCenter.current().delegate = self
+        refreshNotificationPermission()
         hideNotificationContent = UserDefaults.standard.bool(forKey: "hideNotificationContent")
         settingsSyncPending = UserDefaults.standard.bool(forKey: "hideNotificationContentPending")
         WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
@@ -86,6 +91,58 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         central = CBCentralManager(delegate: self, queue: .main,
                                    options: [CBCentralManagerOptionRestoreIdentifierKey: "dev.watchlink.central.v1"])
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.sendBattery() }
+    }
+
+    @MainActor
+    func prepareForBackgroundBluetoothAlert() async {
+        if central == nil { start() }
+    }
+
+    func setAppVisible(_ visible: Bool) { appVisible = visible }
+
+    func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
+            DispatchQueue.main.async {
+                if let error { self?.notificationPermissionStatus = "워치 알림 권한 오류: \(error.localizedDescription)" }
+                else { self?.notificationPermissionStatus = granted ? "WatchLink 알림 허용됨" : "알림은 워치 앱 안에서만 확인 가능" }
+            }
+        }
+    }
+
+    private func refreshNotificationPermission() {
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] settings in
+            DispatchQueue.main.async {
+                switch settings.authorizationStatus {
+                case .authorized, .provisional: self?.notificationPermissionStatus = "WatchLink 알림 허용됨"
+                case .denied: self?.notificationPermissionStatus = "알림 권한이 꺼져 있습니다"
+                default: self?.notificationPermissionStatus = "워치 알림 허용 전"
+                }
+            }
+        }
+    }
+
+    private func alertForIncomingNotification(_ item: MirroredNotification) {
+        let defaults = UserDefaults.standard
+        let timestampKey = "watchLink.notified.\(item.id)"
+        let postedAt = item.postedAt.timeIntervalSince1970
+        guard postedAt > defaults.double(forKey: timestampKey) else { return }
+        defaults.set(postedAt, forKey: timestampKey)
+        if appVisible {
+            WKInterfaceDevice.current().play(.notification)
+            return
+        }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+            let content = UNMutableNotificationContent()
+            content.title = item.title.isEmpty ? "Galaxy 알림" : item.title
+            content.body = item.body.isEmpty ? item.package : item.body
+            content.sound = .default
+            let request = UNNotificationRequest(
+                identifier: "watchlink.\(item.id)",
+                content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false))
+            UNUserNotificationCenter.current().add(request)
+        }
     }
 
     func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
@@ -124,7 +181,10 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                 status = "Galaxy 검색 중"
                 central.scanForPeripherals(withServices: [CBUUID(nsuuid: Wire.service)])
             }
-        } else { status = "Bluetooth를 켜주세요" }
+        } else {
+            if HealthSync.connectionLost() { healthStatus = "연결 중단 · 다시 동기화해 주세요" }
+            status = "Bluetooth를 켜주세요"
+        }
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -153,6 +213,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     }
 
     private func disconnectAndRetry() {
+        if HealthSync.connectionLost() { healthStatus = "연결 중단 · 다시 동기화해 주세요" }
         peripheral = nil; phoneRX = nil; watchRX = nil; isPaired = false; sas = nil
         sendQueue.removeAll(); writing = false
         pairing = SecurePairing()
@@ -226,11 +287,17 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                 body: payload["body"] as? String ?? "",
                 canReply: payload["canReply"] as? Bool ?? false,
                 postedAt: Date(timeIntervalSince1970: Double(payload["postedAt"] as? Int ?? 0) / 1000))
+            alertForIncomingNotification(item)
             notifications.removeAll { $0.id == key }
             notifications.insert(item, at: 0)
             if notifications.count > 100 { notifications.removeLast() }
         case "notification_remove":
-            if let key = payload["key"] as? String { notifications.removeAll { $0.id == key } }
+            if let key = payload["key"] as? String {
+                notifications.removeAll { $0.id == key }
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["watchlink.\(key)"])
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["watchlink.\(key)"])
+                UserDefaults.standard.removeObject(forKey: "watchLink.notified.\(key)")
+            }
         case "call_state":
             let call = MirroredCall(id: payload["callId"] as? String ?? "",
                 state: payload["state"] as? String ?? "UNKNOWN",
@@ -313,6 +380,8 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                 settingsSyncPending = false
                 UserDefaults.standard.set(false, forKey: "hideNotificationContentPending")
             }
+        case "health_ack":
+            HealthSync.acknowledge(payload, link: self)
         case "unpair":
             pairing.resetTrust(); isPaired = false; status = "WatchLink 연결 해제"
         case "ping": sendSecure(Wire.message("ack", ["for": id]))
@@ -373,7 +442,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     func music(_ action: String) {
         sendSecure(Wire.message("music_command", ["action": action], ttlMs: 10_000))
     }
-    func sendHealth(_ payload: [String: Any]) { sendSecure(Wire.message("health", payload, ttlMs: 600_000)) }
+    func sendHealthMessage(_ message: [String: Any]) -> Bool { sendSecure(message) }
     func setHideNotificationContent(_ hidden: Bool) {
         hideNotificationContent = hidden
         settingsStatus = pairing.ready ? "Galaxy에 적용 요청 중" : "워치에 저장됨 · Galaxy 연결 시 다시 적용"
@@ -391,17 +460,21 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         ], ttlMs: 30_000))
     }
 
-    private func sendSecure(_ message: [String: Any]) {
-        guard pairing.ready else { return }
-        do { sendPlain(try pairing.encrypt(message)) } catch { lastResult = "암호화 또는 전송 실패" }
+    @discardableResult
+    private func sendSecure(_ message: [String: Any]) -> Bool {
+        guard pairing.ready else { return false }
+        do { return sendPlain(try pairing.encrypt(message)) }
+        catch { lastResult = "암호화 또는 전송 실패"; return false }
     }
-    private func sendPlain(_ message: [String: Any]) {
-        guard let peripheral, phoneRX != nil else { return }
+    @discardableResult
+    private func sendPlain(_ message: [String: Any]) -> Bool {
+        guard let peripheral, phoneRX != nil else { return false }
         do {
             let size = max(20, min(185, peripheral.maximumWriteValueLength(for: .withResponse)))
             sendQueue += try Fragmenter(maxPacket: size).split(Wire.encode(message))
             pump()
-        } catch { lastResult = "메시지 크기 오류" }
+            return true
+        } catch { lastResult = "메시지 크기 오류"; return false }
     }
     private func pump() {
         guard !writing, !sendQueue.isEmpty, let peripheral, let phoneRX else { return }

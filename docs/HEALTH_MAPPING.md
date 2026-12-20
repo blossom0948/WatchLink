@@ -1,39 +1,38 @@
-# 건강 데이터 mapping과 검증 계획
+# 건강 데이터 매핑과 제한
 
-현재 Watch 앱은 사용자가 동기화를 눌렀을 때 최근 24시간의 걸음 수·심박·이동 거리·활동 칼로리 HealthKit 샘플을 유형별 최대 100개 조회해 Health Connect write 요청으로 보냅니다. Android 앱은 오늘의 Health Connect 집계와 최근 심박 sample도 읽어 보여 줍니다. 이는 incremental anchor/deletion을 지원하는 전체 동기화 엔진이 아닙니다. Samsung Health UI에 반영됐다고 아직 검증하지 않았습니다.
+워치의 **건강 → 지난 7일 동기화**를 누르면 HealthKit anchored query로 각 유형의 변경 사항과 삭제를 읽습니다. Health Connect 쓰기 ACK를 받은 경우에만 해당 HealthKit anchor를 저장합니다. 한 번의 조회는 유형별 최대 500개 변경을 반환하며, 앱 전송 창은 최대 8개 메시지입니다. 더 남은 변경은 다음 동기화에서 이어집니다.
 
-| HealthKit | Health Connect | 변환/출처 주의 | 현재 구현 |
-|---|---|---|---|
-| `stepCount` | `StepsRecord` | 같은 구간의 phone/watch 출처 중복 집계 주의. count 유지 | 부분 구현, 실기기 미검증 |
-| `heartRate` | `HeartRateRecord` | sample timestamp, BPM, source/device 유지 | 부분 구현, 실기기 미검증 |
-| walking/running distance | `DistanceRecord` | meter, time interval, sample UUID 및 device model/manufacturer 보존. HealthKit source name은 아직 Health Connect metadata에 복사하지 않음 | 부분 구현, 실기기 미검증 |
-| active energy | `ActiveCaloriesBurnedRecord` | kcal 변환, basal과 합치지 않음. HealthKit source name은 아직 Health Connect metadata에 복사하지 않음 | 부분 구현, 실기기 미검증 |
-| sleep analysis | `SleepSessionRecord` 및 stage | in-bed와 awake/core/deep/REM 의미 구별 | 미구현 |
-| workout | `ExerciseSessionRecord` | session bounds, type, deletion | 미구현 |
-| HRV SDNN | 별도 지표/지원 record 확인 필요 | SDNN과 RMSSD를 치환하지 않음 | 미구현 |
-| ECG, SpO₂, 손목 온도 | 항목별 public API 및 Series 7 센서 확인 | 다른 기기의 source를 Series 7 자체 측정으로 표시 금지 | 미구현 |
+HealthKit 요청은 다음 유형별 권한을 사용합니다.
 
-## 데이터 신뢰성과 다음 구현 조건
+| HealthKit | Health Connect | 동작 |
+|---|---|---|
+| `stepCount` | `StepsRecord` | 걸음 수와 시간 구간, 원본 UUID, 기기 출처를 씁니다. |
+| `heartRate` | `HeartRateRecord` | BPM과 측정 시각을 씁니다. |
+| `distanceWalkingRunning` | `DistanceRecord` | 미터 단위로 씁니다. |
+| `activeEnergyBurned` | `ActiveCaloriesBurnedRecord` | kcal로 변환합니다. 기초대사량과 합치지 않습니다. |
+| `oxygenSaturation` | `OxygenSaturationRecord` | HealthKit 0.0–1.0 비율을 Health Connect 0–100 퍼센트로 변환합니다. 데이터가 없거나 지역·기기에서 비활성화된 경우 전달하지 않습니다. |
+| `sleepAnalysis` | `SleepSessionRecord` | Apple HealthKit category sample 하나를 같은 구간의 Health Connect 수면 stage 하나로 보존합니다. 여러 stage를 묶은 밤 단위 요약은 만들지 않습니다. |
+| `HKWorkout` | `ExerciseSessionRecord` | 세션 시각과 지원되는 운동 유형을 전달합니다. 운동 경로와 세부 라운드는 포함하지 않습니다. |
 
-1. HealthKit `HKAnchoredObjectQuery` change/deletion을 watchOS 버전과 entitlement 기준으로 확인합니다.
-2. 각 레코드에 원본 UUID, source/device, 단위, UTC timestamp, local offset, update version을 보존합니다.
-3. Android `clientRecordId` 및 `clientRecordVersion`으로 재전송을 idempotent하게 처리합니다.
-4. Health ACK 성공 뒤에만 anchor/checkpoint를 진행합니다. timeout은 같은 batch를 재시도합니다.
-5. 사용자가 WatchLink가 쓴 데이터만 정리할 수 있도록 origin을 구분합니다. Samsung Health 원본 삭제나 전체 삭제를 자동 실행하지 않습니다.
-6. test profile/합성 fixture를 먼저 사용하고, 실제 건강 샘플은 사용자의 명시적 동의가 있어야 합니다.
-7. 최종 기준은 HealthKit 원본 → WatchLink batch → Health Connect record → Samsung Health UI를 항목별로 대조하는 것입니다.
+각 레코드의 source UUID를 Health Connect `clientRecordId`로 사용합니다. 삭제도 같은 ID만 대상으로 요청하므로 다른 앱의 기록을 지우지 않습니다. 데이터는 WatchLink BLE로만 Galaxy에 전달됩니다. WatchLink 서버로 건강 기록을 보내지 않습니다.
 
-## 현재 확인된 동작 범위
+## 다시 전송과 삭제
 
-- 워치에서 **지난 24시간 동기화**를 눌러야 HealthKit 읽기 권한 요청과 sample 전송이 시작됩니다.
-- Android Health Connect 권한 화면에서 4개 유형의 읽기·쓰기 항목을 각각 허용해야 합니다. 허용하지 않은 유형만 제한됩니다.
-- 오늘 대시보드는 Health Connect aggregate API로 걸음·거리·활동 칼로리를 읽고, 오늘 기간 중 가장 최근 심박 sample을 읽습니다.
-- `clientRecordId`는 HealthKit sample UUID를 바탕으로 재전송 시 같은 출처 ID를 유지합니다.
-- 100개 조회 제한, 지난 7일 입력 검사, 삭제된 HealthKit sample 반영 부재, background observer 부재는 남아 있습니다.
-- Galaxy 자체 기록과 Apple Watch 기록 간 중복 정책 및 Samsung Health UI 반영은 실기기에서 검증해야 합니다.
+- 메시지마다 Health Connect가 `health_ack`로 적용 또는 삭제 결과를 회신합니다.
+- 성공한 모든 메시지를 확인한 뒤에만 anchor를 진행합니다. 하나라도 실패하면 그 유형의 anchor를 유지하고 다시 동기화할 때 재조회합니다.
+- 현재 쿼리는 최근 30일의 변경 범위를 감시하되 새 레코드 쓰기는 시작 시각이 최근 7일 안에 있는 데이터로 제한합니다. 오래된 기록의 삭제는 원본 ID가 같을 때 전달할 수 있습니다.
+- 동기화는 사용자가 버튼을 눌렀을 때 실행됩니다. 자동 HealthKit observer, 상시 백그라운드 동기화, 프로세스 재시작을 넘는 별도 outbox는 없습니다. 재시작 뒤 버튼을 다시 누르면 마지막 anchor 이후 변경을 재조회합니다.
+- Health Connect가 기록을 저장했다고 해서 Samsung Health 화면에 표시됐다고 판단하지 않습니다. 그 부분은 실제 Galaxy에서 확인해야 합니다.
 
-## SDK 근거
+## 아직 지원하지 않는 건강 항목
 
-- [Health Connect 읽기 및 aggregate 안내](https://developer.android.com/health-and-fitness/health-connect/read-data)
-- [Health Connect 지원 데이터 유형과 record/aggregate 이름](https://developer.android.com/health-and-fitness/health-connect/data-types)
-- [Health Connect write 방법과 cadence 안내](https://developer.android.com/health-and-fitness/health-connect/write-data)
+- HRV SDNN은 Health Connect RMSSD로 치환하지 않습니다.
+- ECG는 HealthKit에서 읽기 전용이며 Health Connect에 동등한 ECG waveform record가 없습니다. 현재 전송하지 않습니다.
+- Series 7 GPS 자체에서 손목 온도를 측정하는 기능은 없습니다. 다른 기기나 앱의 온도 데이터를 워치 자체 측정으로 표시하지 않습니다.
+- Apple Watch 센서 및 지역별 혈중 산소 저장 동작은 이 Mac에서 실기기 확인하지 않았습니다.
+
+## 근거
+
+- Apple의 [`HKAnchoredObjectQuery`](https://developer.apple.com/documentation/healthkit/HKAnchoredObjectQuery)는 신규·변경 sample과 삭제 목록, 다음 anchor를 반환합니다. 삭제 객체는 HealthKit이 변경 query에서 제공합니다.
+- Android Health Connect의 [OxygenSaturationRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/OxygenSaturationRecord), [SleepSessionRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/SleepSessionRecord), [ExerciseSessionRecord](https://developer.android.com/reference/kotlin/androidx/health/connect/client/records/ExerciseSessionRecord)는 앱별 쓰기 record 유형입니다.
+- Apple HealthKit의 [ECG 유형](https://developer.apple.com/documentation/healthkit/hkelectrocardiogramtype)은 ECG sample을 읽기 전용으로 정의합니다.

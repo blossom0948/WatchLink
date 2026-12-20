@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct WatchLinkWatchApp: App {
     @StateObject private var link = WatchLinkManager()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -25,6 +26,14 @@ struct WatchLinkWatchApp: App {
                             Text("마지막 통신: \(lastSeen.formatted(date: .omitted, time: .shortened))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
+                    }
+                    Section("Galaxy 알림") {
+                        Text(link.notificationPermissionStatus)
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("워치 알림 허용") { link.requestNotificationPermission() }
+                            .buttonStyle(.bordered)
+                        Text("허용한 앱 알림은 WatchLink 목록에 표시됩니다. 앱이 내려가 있을 때 watchOS 알림도 요청하지만, 백그라운드 BLE 알림은 watchOS의 실행 횟수와 시간 제한을 받습니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
                     }
                     Section("기능") {
                         NavigationLink("알림 · 답장") { NotificationList(link: link) }
@@ -58,7 +67,14 @@ struct WatchLinkWatchApp: App {
                 }
                 .navigationTitle("WatchLink")
             }
-            .onAppear { link.start() }
+            .onAppear {
+                link.setAppVisible(scenePhase == .active)
+                link.start()
+            }
+            .onChange(of: scenePhase) { _, phase in link.setAppVisible(phase == .active) }
+        }
+        .backgroundTask(.bluetoothAlert) {
+            await link.prepareForBackgroundBluetoothAlert()
         }
     }
 }
@@ -159,11 +175,11 @@ private struct HealthView: View {
     var body: some View {
         List {
             Text(link.healthStatus)
-            Button(syncing ? "동기화 중" : "지난 24시간 동기화") {
+            Button(syncing ? "동기화 중" : "지난 7일 동기화") {
                 syncing = true
                 HealthSync.sync(link: link) { syncing = false }
             }.disabled(syncing || !link.isPaired)
-            Text("걸음·심박·이동 거리·활동 칼로리를 지난 24시간 기준으로 보냅니다. HealthKit과 Galaxy Health Connect 항목별 권한이 필요합니다.")
+            Text("걸음·심박·이동 거리·활동 칼로리·혈중 산소·수면 단계·운동 기록을 보냅니다. 새 기록은 최대 7일 범위이며, HealthKit과 Galaxy Health Connect 항목별 권한이 필요합니다. 연결이 끊기면 다시 동기화를 눌러 이어서 확인합니다.")
                 .font(.caption)
         }.navigationTitle("건강")
     }

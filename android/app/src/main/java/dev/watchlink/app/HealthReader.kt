@@ -7,6 +7,9 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -20,6 +23,9 @@ data class TodayHealthSummary(
     val lastHeartRateAt: Instant? = null,
     val distanceMeters: Double? = null,
     val activeCaloriesKcal: Double? = null,
+    val latestOxygenSaturation: Double? = null,
+    val sleepMinutes: Long? = null,
+    val exerciseMinutes: Long? = null,
     val message: String = "새로고침해 오늘 기록을 읽습니다.",
 )
 
@@ -30,84 +36,73 @@ class HealthReader(private val context: Context) {
 
         val client = HealthConnectClient.getOrCreate(context)
         val granted = client.permissionController.getGrantedPermissions()
-        val stepsPermission = HealthPermission.getReadPermission(StepsRecord::class)
-        val heartPermission = HealthPermission.getReadPermission(HeartRateRecord::class)
-        val distancePermission = HealthPermission.getReadPermission(DistanceRecord::class)
-        val caloriesPermission = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
-        if (setOf(stepsPermission, heartPermission, distancePermission, caloriesPermission).none { it in granted })
-            return TodayHealthSummary(message = "건강 기록 읽기 권한을 허용해 주세요.")
+        val permissionByLabel = listOf(
+            "걸음" to HealthPermission.getReadPermission(StepsRecord::class),
+            "심박" to HealthPermission.getReadPermission(HeartRateRecord::class),
+            "거리" to HealthPermission.getReadPermission(DistanceRecord::class),
+            "활동 칼로리" to HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+            "혈중 산소" to HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+            "수면" to HealthPermission.getReadPermission(SleepSessionRecord::class),
+            "운동" to HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        )
+        val available = permissionByLabel.filter { it.second in granted }.map { it.first }
+        if (available.isEmpty()) return TodayHealthSummary(message = "건강 기록 읽기 권한을 허용해 주세요.")
 
         val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).atStartOfDay(zone).toInstant()
         val end = Instant.now()
         val range = TimeRangeFilter.between(start, end)
         var readFailed = false
-        val steps = if (stepsPermission in granted) try {
-            client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = range,
-                )
-            )[StepsRecord.COUNT_TOTAL]
+
+        suspend fun <T> read(block: suspend () -> T): T? = try {
+            block()
         } catch (_: Exception) {
             readFailed = true
             null
-        } else null
-
-        val latestHeartSample = if (heartPermission in granted) try {
-            client.readRecords(
-                ReadRecordsRequest(
-                    recordType = HeartRateRecord::class,
-                    timeRangeFilter = range,
-                    ascendingOrder = false,
-                    pageSize = 100,
-                )
-            ).records.asSequence()
-                .flatMap { it.samples.asSequence() }
-                .maxByOrNull { it.time }
-        } catch (_: Exception) {
-            readFailed = true
-            null
-        } else null
-
-        val distance = if (distancePermission in granted) try {
-            client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
-                    timeRangeFilter = range,
-                )
-            )[DistanceRecord.DISTANCE_TOTAL]?.inMeters
-        } catch (_: Exception) {
-            readFailed = true
-            null
-        } else null
-
-        val activeCalories = if (caloriesPermission in granted) try {
-            client.aggregate(
-                AggregateRequest(
-                    metrics = setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
-                    timeRangeFilter = range,
-                )
-            )[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
-        } catch (_: Exception) {
-            readFailed = true
-            null
-        } else null
-
-        val available = buildList {
-            if (stepsPermission in granted) add("걸음")
-            if (heartPermission in granted) add("심박")
-            if (distancePermission in granted) add("거리")
-            if (caloriesPermission in granted) add("활동 칼로리")
         }
+
+        val stepsPermission = permissionByLabel.first { it.first == "걸음" }.second
+        val heartPermission = permissionByLabel.first { it.first == "심박" }.second
+        val distancePermission = permissionByLabel.first { it.first == "거리" }.second
+        val caloriesPermission = permissionByLabel.first { it.first == "활동 칼로리" }.second
+        val oxygenPermission = permissionByLabel.first { it.first == "혈중 산소" }.second
+        val sleepPermission = permissionByLabel.first { it.first == "수면" }.second
+        val exercisePermission = permissionByLabel.first { it.first == "운동" }.second
+
+        val steps = if (stepsPermission in granted) read {
+            client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))[StepsRecord.COUNT_TOTAL]
+        } else null
+        val latestHeartSample = if (heartPermission in granted) read {
+            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range, ascendingOrder = false, pageSize = 100))
+                .records.asSequence().flatMap { it.samples.asSequence() }.maxByOrNull { it.time }
+        } else null
+        val distance = if (distancePermission in granted) read {
+            client.aggregate(AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), range))[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+        } else null
+        val activeCalories = if (caloriesPermission in granted) read {
+            client.aggregate(AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL), range))[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+        } else null
+        val latestOxygen = if (oxygenPermission in granted) read {
+            client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range,
+                ascendingOrder = false, pageSize = 100)).records.maxByOrNull { it.time }?.percentage?.value
+        } else null
+        val sleepMinutes = if (sleepPermission in granted) read {
+            client.aggregate(AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL), range))[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()
+        } else null
+        val exerciseMinutes = if (exercisePermission in granted) read {
+            client.aggregate(AggregateRequest(setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL), range))[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.toMinutes()
+        } else null
+
         return TodayHealthSummary(
             steps = steps?.takeIf { it > 0 },
             latestHeartRate = latestHeartSample?.beatsPerMinute,
             lastHeartRateAt = latestHeartSample?.time,
             distanceMeters = distance?.takeIf { it > 0.0 },
             activeCaloriesKcal = activeCalories?.takeIf { it > 0.0 },
+            latestOxygenSaturation = latestOxygen?.takeIf { it in 0.0..100.0 },
+            sleepMinutes = sleepMinutes?.takeIf { it > 0 },
+            exerciseMinutes = exerciseMinutes?.takeIf { it > 0 },
             message = when {
-                available.isEmpty() -> "읽기 권한이 없습니다."
                 readFailed -> "일부 건강 기록을 읽지 못했습니다. 권한과 Health Connect 상태를 확인하세요."
                 else -> "Health Connect에서 오늘의 ${available.joinToString("·")} 기록을 확인했습니다. 데이터가 없으면 대시(—)로 표시합니다."
             },

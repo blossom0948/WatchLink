@@ -5,6 +5,7 @@
   "timestamp": 1700000000000,
   "ttlMs": 600000,
   "payload": {
+    "operation": "upsert",
     "kind": "steps",
     "sourceId": "synthetic-health-fixture-1",
     "startMs": 1699999900000,

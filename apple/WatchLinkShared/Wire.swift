@@ -8,7 +8,7 @@ enum Wire {
     private static let knownTypes: Set<String> = [
         "hello", "secure", "ping", "ack", "result", "error",
         "notification", "notification_remove", "reply", "snooze",
-        "call_state", "call_command", "unpair", "health", "battery",
+        "call_state", "call_command", "unpair", "health", "health_ack", "battery",
         "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
         "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command"
     ]

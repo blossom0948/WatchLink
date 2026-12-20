@@ -22,7 +22,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +80,7 @@ class BleLinkService : Service(), TransportEngine {
     private var sending = false
     private val queue = ArrayDeque<ByteArray>()
     private val reassembler = Reassembler()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val seenIds = LinkedHashSet<String>()
     private lateinit var pairing: SecurePairing
     private lateinit var healthWriter: HealthWriter
@@ -359,7 +362,21 @@ class BleLinkService : Service(), TransportEngine {
                 }
             }
             "settings_result" -> update { it.copy(settingsStatus = if (p.optString("status") == "applied") "Galaxy 설정을 워치에 적용했습니다" else "워치 설정 결과: ${p.optString("status", "미확인")}") }
-            "health" -> healthWriter.insert(p)
+            "health" -> healthWriter.apply(p) { result -> mainHandler.post {
+                    val success = result.startsWith("Health Connect에") || result.startsWith("Health Connect에서")
+                    val status = when {
+                        !success -> "failed"
+                        p.optString("operation") == "delete" -> "deleted"
+                        else -> "applied"
+                    }
+                    sendSecure(Protocol.message("health_ack", JSONObject()
+                        .put("for", id)
+                        .put("sourceId", p.optString("sourceId"))
+                        .put("kind", p.optString("kind"))
+                        .put("status", status)
+                        .put("detail", result)))
+                }
+            }
             "find_phone" -> sendSecure(Protocol.message("result", JSONObject()
                 .put("for", id).put("status", dailyControls.findPhone())))
             "music_command" -> sendSecure(Protocol.message("result", JSONObject()

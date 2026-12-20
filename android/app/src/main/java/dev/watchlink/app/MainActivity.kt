@@ -56,6 +56,9 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
@@ -152,13 +155,19 @@ private fun WatchLinkScreen(activity: MainActivity) {
         HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(DistanceRecord::class),
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+        HealthPermission.getReadPermission(SleepSessionRecord::class),
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(StepsRecord::class),
         HealthPermission.getWritePermission(HeartRateRecord::class),
         HealthPermission.getWritePermission(DistanceRecord::class),
         HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getWritePermission(OxygenSaturationRecord::class),
+        HealthPermission.getWritePermission(SleepSessionRecord::class),
+        HealthPermission.getWritePermission(ExerciseSessionRecord::class),
     ) }
     val healthLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        healthPermissionStatus = if (granted.containsAll(healthPermissions)) "건강 4개 항목의 읽기·쓰기 권한이 허용되었습니다."
+        healthPermissionStatus = if (granted.containsAll(healthPermissions)) "건강 7개 항목의 읽기·쓰기 권한이 허용되었습니다."
         else "허용된 건강 항목만 사용할 수 있습니다."
         scope.launch { healthSummary = HealthReader(activity).readToday() }
     }
@@ -866,6 +875,13 @@ private fun HealthPage(
             HealthMetric("이동 거리", summary.distanceMeters?.let { String.format(java.util.Locale.getDefault(), "%.1f km", it / 1000.0) } ?: "—", Modifier.weight(1f))
             HealthMetric("활동 칼로리", summary.activeCaloriesKcal?.let { "${it.toLong()} kcal" } ?: "—", Modifier.weight(1f))
         }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HealthMetric("혈중 산소", summary.latestOxygenSaturation?.let { "${it.toInt()}%" } ?: "—", Modifier.weight(1f))
+            HealthMetric("수면", summary.sleepMinutes?.let { "${it / 60}시간 ${it % 60}분" } ?: "—", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        HealthMetric("운동", summary.exerciseMinutes?.let { "${it}분" } ?: "—", Modifier.fillMaxWidth())
         summary.lastHeartRateAt?.let {
             Spacer(Modifier.height(8.dp))
             Text("심박 측정 · ${DateTimeFormatter.ofPattern("HH:mm").format(it.atZone(java.time.ZoneId.systemDefault()))}",

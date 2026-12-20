@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000023",
+  "type": "health_ack",
+  "timestamp": 1700000000000,
+  "ttlMs": 600000,
+  "payload": {
+    "for": "10000000-0000-4000-8000-000000000022",
+    "sourceId": "synthetic-health-fixture-1",
+    "kind": "steps",
+    "status": "applied"
+  }
+}

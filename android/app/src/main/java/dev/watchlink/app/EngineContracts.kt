@@ -60,6 +60,7 @@ enum class CapabilityStatus {
     REQUIRES_IPHONE,
     REQUIRES_ACCESSORY,
     RESEARCH,
+    BLOCKED,
     UNSUPPORTED,
     NOT_TESTED,
 }
@@ -121,18 +122,18 @@ class AndroidCapabilityRegistry(private val context: Context) : SettingsProvider
                 if (hasCallPermission) EvidenceLevel.NOT_TESTED else EvidenceLevel.PUBLIC_API,
                 "Android Telecom", if (hasCallPermission) "시스템 권한은 있으나 실제 WatchLink 장치와 통화 상태를 검증하지 않았습니다." else "물리 companion association과 MANAGE_ONGOING_CALLS 권한이 필요합니다. 이 화면의 권한 상태만으로 Watch 수락 동작을 보장하지 않습니다.",
                 "https://developer.android.com/reference/kotlin/android/telecom/TelecomManager"),
-            Capability("call_audio", "Galaxy 셀룰러 통화 음성의 Watch 출력", CapabilityStatus.RESEARCH,
-                EvidenceLevel.NOT_TESTED, "BLE 앱 연결과 HFP 오디오 경로", "앱 레벨 BLE 연결은 HFP 통화 오디오 장치가 아닙니다. 통화 제어 성공과 양방향 Watch 음성을 분리해 검증합니다."),
+            Capability("call_audio", "Galaxy 셀룰러 통화 음성의 Watch 출력", CapabilityStatus.BLOCKED,
+                EvidenceLevel.BLOCKED, "현재 앱 BLE 경로와 watchOS 공개 API", "앱 프로토콜은 BLE GATT 데이터만 처리합니다. 이 구현은 Galaxy SIM 통화의 HFP 오디오 장치가 아니며 Watch 오디오로 연결하는 공개 API 경로를 제공하지 않습니다."),
             Capability("health_connect", "Health Connect 쓰기", if (healthAvailable) CapabilityStatus.REQUIRES_PERMISSION else CapabilityStatus.UNSUPPORTED,
                 if (healthAvailable) EvidenceLevel.PUBLIC_API else EvidenceLevel.NOT_TESTED,
-                "StepsRecord·HeartRateRecord·DistanceRecord·ActiveCaloriesBurnedRecord", if (healthAvailable) "Health Connect를 사용할 수 있습니다. 항목별 사용자 권한이 필요하며 Samsung Health 표시 여부는 별도 확인 대상입니다." else "Health Connect provider를 사용할 수 없습니다.",
+                "걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동 record", if (healthAvailable) "Health Connect를 사용할 수 있습니다. 항목별 사용자 권한이 필요하며 Samsung Health 표시 여부는 별도 확인 대상입니다." else "Health Connect provider를 사용할 수 없습니다.",
                 "https://developer.android.com/health-and-fitness/health-connect/write-data"),
             Capability("samsung_health_ingestion", "Samsung Health 최종 반영", CapabilityStatus.NOT_TESTED,
                 EvidenceLevel.NOT_TESTED, "Health Connect → Samsung Health", "Health Connect 기록 성공을 Samsung Health UI 반영 성공으로 간주하지 않습니다."),
             Capability("watch_healthkit", "Watch HealthKit 읽기·동기화", CapabilityStatus.NOT_TESTED,
-                EvidenceLevel.NOT_TESTED, "실제 Apple Watch Series 7 GPS 필요", "watchOS simulator의 샘플은 실기기 센서·권한·백그라운드 동작을 증명하지 않습니다."),
-            Capability("background_ble", "Watch 백그라운드 BLE 알림", CapabilityStatus.RESEARCH,
-                EvidenceLevel.PUBLIC_API, "watchOS 스케줄·OS 정책", "watchOS는 백그라운드 실행을 제한합니다. foreground 테스트로 상시 전달을 보장하지 않습니다.",
+                EvidenceLevel.NOT_TESTED, "7개 record 종류, 실물 Series 7 GPS 필요", "증분 변경·삭제와 ACK 처리를 구현했습니다. 센서 데이터 유무, 권한, Samsung Health 반영은 실기기에서 확인해야 합니다."),
+            Capability("background_ble", "Watch 백그라운드 BLE 알림", CapabilityStatus.NOT_TESTED,
+                EvidenceLevel.PUBLIC_API, "watchOS Bluetooth alert 및 GATT indication", "백그라운드 수신 경로가 설정돼 있으나 watchOS가 기회와 시간을 제한합니다. 상시 또는 즉시 전달은 보장하지 않습니다.",
                 "https://developer.apple.com/documentation/watchkit/using-background-tasks"),
             Capability("usb_host_diagnostic", "외장 USB Bluetooth 장치 진단",
                 when { !usbHostAvailable -> CapabilityStatus.UNSUPPORTED; usbDeviceCount == 0 -> CapabilityStatus.REQUIRES_ACCESSORY; else -> CapabilityStatus.RESEARCH },
@@ -142,10 +143,10 @@ class AndroidCapabilityRegistry(private val context: Context) : SettingsProvider
                     usbDeviceCount == 0 -> "USB Host API는 있습니다. 현재 USB 장치가 연결되어 있지 않습니다."
                     else -> "USB Host API에서 ${usbDeviceCount}개의 USB 장치를 열거할 수 있습니다. 장치 인터페이스를 열거나 Apple Watch protocol을 실행하지 않았습니다."
                 }, "https://developer.android.com/develop/connectivity/usb/host"),
-            Capability("push_relay", "APNs 원거리 알림 전달", CapabilityStatus.NOT_TESTED,
-                EvidenceLevel.NOT_TESTED, "APNs entitlement·서버 계정 필요", "로컬 relay stub은 APNs를 보내지 않습니다. Developer Team, push entitlement와 실기기 검증이 아직 없습니다."),
-            Capability("system_settings", "Apple Watch 순정 시스템 설정 변경", CapabilityStatus.RESEARCH,
-                EvidenceLevel.NOT_TESTED, "공개 watchOS API", "앱 자체 설정은 가능 범위에서 제공하지만 밝기·집중 모드·Wi-Fi·페어링·초기화는 공개 쓰기 API가 확인되기 전까지 제어한다고 표시하지 않습니다."),
+            Capability("push_relay", "APNs 원거리 알림 전달", CapabilityStatus.BLOCKED,
+                EvidenceLevel.BLOCKED, "APNs entitlement·Watch push token·TLS relay 운영 필요", "현재 저장소에는 local test stub만 있습니다. Apple signing team, APNs credential, 공개 TLS endpoint 및 앱 연동이 없어 원격 push는 동작하지 않습니다."),
+            Capability("system_settings", "Apple Watch 순정 시스템 설정 변경", CapabilityStatus.BLOCKED,
+                EvidenceLevel.BLOCKED, "Apple Watch system settings", "WatchLink는 자체 앱 설정만 변경합니다. 밝기·집중 모드·Wi-Fi·페어링·초기화 같은 순정 설정을 변경하는 공개 API 경로가 없습니다."),
         )
     }
 }
@@ -156,6 +157,7 @@ fun CapabilityStatus.label(): String = when (this) {
     CapabilityStatus.REQUIRES_IPHONE -> "iPhone 필요"
     CapabilityStatus.REQUIRES_ACCESSORY -> "추가 장치 필요"
     CapabilityStatus.RESEARCH -> "연구 중"
+    CapabilityStatus.BLOCKED -> "차단됨"
     CapabilityStatus.UNSUPPORTED -> "사용 불가"
     CapabilityStatus.NOT_TESTED -> "미검증"
 }

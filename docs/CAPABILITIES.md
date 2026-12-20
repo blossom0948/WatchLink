@@ -9,13 +9,13 @@
 | Android USB Host API | 지원 여부·장착 기기 수 진단 | PUBLIC_API | 외장 dongle interface는 열지 않음. native watch protocol 실행 없음 |
 | Galaxy ↔ Apple Watch Series 7 GPS BLE | NOT_TESTED | NOT_TESTED | Series 7 GPS와 사용자 Galaxy의 실기기 장시간 연결 시험 필요 |
 | Apple 최초 설정/재설정 | REQUIRES_IPHONE | PUBLIC_API | Apple 공식 iPhone 경로 유지. 독립 초기화 성공 미주장 |
-| Apple Watch 시스템 설정 제어 | RESEARCH | NOT_TESTED | 앱 자체 설정과 system setting 구분 |
+| Apple Watch 시스템 설정 제어 | BLOCKED | BLOCKED | 공개 앱 API로 밝기·집중 모드·Wi-Fi·페어링·초기화 변경 불가. WatchLink 자체 설정만 변경 |
 | Android notification listener/RemoteInput | 권한 및 원본 action 필요 | PUBLIC_API | 선택 앱에 대해 실제 기기 확인 필요. 모든 앱의 답장 보장 불가 |
 | 통화 수락·거절·종료 | `MANAGE_ONGOING_CALLS` 및 association 조건 | PUBLIC_API | API 권한 상태만으로 실제 Watch 제어를 보장하지 않음 |
 | Watch 발신 요청 | Android 알림·dial intent 필요 | PUBLIC_API | Galaxy에서 알림을 누르고 사용자가 번호/SIM을 확인해야 함. 앱이 자동 발신하지 않음 |
-| Watch에서 Galaxy SIM 양방향 오디오 | RESEARCH | NOT_TESTED | BLE와 HFP/SCO 분리. 실제 Watch audio route 확인 전 기능 완료 불가 |
-| Health Connect 걸음·심박·거리·활동 칼로리 읽기/쓰기 | provider와 항목별 권한 필요 | PUBLIC_API | Android 읽기 화면은 오늘 집계/최근 심박. Samsung Health UI 반영 미확인 |
-| HealthKit 최근 기록 읽기 | Watch 앱 권한 필요 | PUBLIC_API | 최근 24시간, 유형별 최대 100개 샘플. 걸음·심박·거리·활동 칼로리 |
+| Watch에서 Galaxy SIM 양방향 오디오 | BLOCKED | BLOCKED | 현재 GATT 프로토콜에는 HFP 오디오가 없고 watchOS 앱으로 Galaxy SIM audio route를 만드는 공개 경로가 없음 |
+| Health Connect 걸음·심박·거리·활동 칼로리·SpO₂·수면·운동 읽기/쓰기 | provider와 항목별 권한 필요 | PUBLIC_API | Android 오늘 화면에서 일곱 종류를 읽음. Samsung Health UI 반영 미확인 |
+| HealthKit 증분·삭제 동기화 | Watch 앱 권한 필요 | PUBLIC_API | 사용자가 버튼을 눌러 최근 7일의 7종류를 동기화. 유형별 최대 500개 change, 최대 8개 BLE 메시지 in-flight, ACK 뒤에만 anchor 저장 |
 | Android Calendar Provider 일정 조회 | `READ_CALENDAR`를 사용자가 승인해야 함 | PUBLIC_API | 다음 7일에서 최대 8개 제목/시각을 워치로 보냄. 실기기 데이터 확인 전 |
 | Open-Meteo 도시 검색 및 현재 날씨 | 도시 검색 API 사용 | PUBLIC_API | 수동 도시 선택과 새로고침, 위치 권한 없음. 네트워크/지역 응답은 실기기 확인 전 |
 | Android 연락처 선택기 | 사용자가 ACTION_PICK에서 전화번호를 선택 | PUBLIC_API | 전체 주소록 권한 없이 최대 20개 공유. 워치 발신은 Galaxy 확인 알림으로 요청 |
@@ -23,10 +23,11 @@
 | Android → Watch 햅틱 찾기 | 앱 BLE 연결 필요 | PUBLIC_API | 워치에서 notification haptic 요청 후 결과 회신. 손목에서 감지되는지는 미검증 |
 | WatchLink 알림 개인정보 설정 | 양쪽 앱 페어링 시 동기화 | PUBLIC_API | 앱 내부 숨김 설정만 적용. Apple Watch 시스템 설정은 변경하지 않음 |
 | HealthKit 실기기 수집 | NOT_TESTED | NOT_TESTED | Series 7 GPS 실기기 및 HealthKit consent 필요 |
+| watchOS 백그라운드 BLE alert | 구현·기기 미검증 | PUBLIC_API | SwiftUI bluetoothAlert task 등록. Apple은 background scan/timely alert 합산 최대 5회/rolling 24h 제한을 문서화 |
 | Samsung Health 최종 데이터 반영 | NOT_TESTED | NOT_TESTED | Health Connect write ACK로 판정하지 않음 |
-| APNs relay delivery | NOT_TESTED | NOT_TESTED | Local stub은 APNs·FCM 전송 불가. Apple Team/entitlement 없음 |
+| APNs relay delivery | BLOCKED | BLOCKED | Local stub은 APNs를 보내지 않음. Apple push entitlement, APNs credential, TLS endpoint, app integration 필요 |
 | BLE와 relay cross-path dedup | Python deterministic harness 재현 | REPRODUCED_LAB | 11개 Python test 중 fake BLE 실패→relay→ACK 및 exactly-once case가 통과. Android/iPhone app에 delivery coordinator는 통합되지 않음 |
-| Health incremental anchor/deletion | 미구현/연구 | NOT_TESTED | 현재 watch는 제한된 최근 기록 조회이며 삭제 anchor 동기화 없음 |
+| Health incremental anchor/deletion | implemented | NOT_TESTED | Health Connect ACK 성공 뒤 anchor commit. 실기기 sensor, 권한, 삭제 동작은 미검증 |
 
 ## 제품이 가지는 근거 상태
 

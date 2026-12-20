@@ -23,7 +23,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Galaxy의 WatchLink 앱과 연결합니다.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>사용자가 허용한 걸음 수, 심박, 이동 거리, 활동 칼로리 기록을 Galaxy에 동기화합니다.</string>
+	<string>사용자가 허용한 걸음 수, 심박, 이동 거리, 활동 칼로리, 혈중 산소, 수면 및 운동 기록을 Galaxy에 동기화합니다.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

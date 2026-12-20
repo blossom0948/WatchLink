@@ -7,10 +7,14 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Percentage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,34 +30,48 @@ class HealthWriter(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
 
-    fun insert(payload: JSONObject) {
+    fun apply(payload: JSONObject, complete: (String) -> Unit) {
         scope.launch {
             writeMutex.withLock {
-                val result = runCatching { insertNow(payload) }.getOrElse { "건강 기록 실패: ${it.javaClass.simpleName}" }
+                val result = runCatching { applyNow(payload) }.getOrElse { "건강 기록 실패: ${it.javaClass.simpleName}" }
                 LinkRuntime.state.value = LinkRuntime.state.value.copy(healthStatus = result)
+                complete(result)
             }
         }
     }
 
-    private suspend fun insertNow(payload: JSONObject): String {
+    private suspend fun applyNow(payload: JSONObject): String {
         if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE)
             return "Health Connect 사용 불가"
         val kind = payload.optString("kind")
         val id = payload.optString("sourceId")
+        if (id.isBlank() || id.length > 128) return "건강 원본 ID 오류"
+        val operation = payload.optString("operation", "upsert")
+        val client = HealthConnectClient.getOrCreate(context)
+        if (operation == "delete") {
+            val permission = writePermission(kind) ?: return "건강 항목 미지원"
+            if (permission !in client.permissionController.getGrantedPermissions()) return "Galaxy 건강 쓰기 권한 필요"
+            val clientId = "watchlink-$id"
+            when (kind) {
+                "steps" -> client.deleteRecords(StepsRecord::class, emptyList(), listOf(clientId))
+                "heartRate" -> client.deleteRecords(HeartRateRecord::class, emptyList(), listOf(clientId))
+                "distance" -> client.deleteRecords(DistanceRecord::class, emptyList(), listOf(clientId))
+                "activeCalories" -> client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf(clientId))
+                "oxygenSaturation" -> client.deleteRecords(OxygenSaturationRecord::class, emptyList(), listOf(clientId))
+                "sleepSession" -> client.deleteRecords(SleepSessionRecord::class, emptyList(), listOf(clientId))
+                "workout" -> client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(clientId))
+                else -> return "건강 항목 미지원"
+            }
+            return "Health Connect에서 WatchLink 기록 삭제됨"
+        }
+        if (operation != "upsert") return "건강 동작 미지원"
         val startMs = payload.optLong("startMs")
         val endMs = payload.optLong("endMs")
         val value = payload.optDouble("value")
         val now = System.currentTimeMillis()
         if (id.isBlank() || startMs <= 0 || endMs < startMs || endMs > now + 60_000 ||
             startMs < now - 7L * 86_400_000 || !value.isFinite()) return "건강 기록 형식 오류"
-        val client = HealthConnectClient.getOrCreate(context)
-        val permission = when (kind) {
-            "steps" -> HealthPermission.getWritePermission(StepsRecord::class)
-            "heartRate" -> HealthPermission.getWritePermission(HeartRateRecord::class)
-            "distance" -> HealthPermission.getWritePermission(DistanceRecord::class)
-            "activeCalories" -> HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class)
-            else -> return "건강 항목 미지원"
-        }
+        val permission = writePermission(kind) ?: return "건강 항목 미지원"
         if (permission !in client.permissionController.getGrantedPermissions()) return "Galaxy 건강 쓰기 권한 필요"
         val model = payload.optString("deviceModel", "unknown").take(80)
         val manufacturer = payload.optString("manufacturer", "unknown").take(80)
@@ -85,13 +103,45 @@ class HealthWriter(private val context: Context) {
                 if (value !in 0.01..20_000.0) return "활동 칼로리 범위 오류"
                 client.insertRecords(listOf(ActiveCaloriesBurnedRecord(start, startZone, end, endZone, Energy.kilocalories(value), metadata)))
             }
+            "oxygenSaturation" -> {
+                if (value !in 0.0..100.0) return "혈중 산소 범위 오류"
+                client.insertRecords(listOf(OxygenSaturationRecord(start, startZone, Percentage(value), metadata)))
+            }
+            "sleepSession" -> {
+                val stageType = HealthRecordMapping.sleepStage(payload.optString("stage")) ?: return "수면 단계 오류"
+                val stage = SleepSessionRecord.Stage(start, end, stageType)
+                val record = SleepSessionRecord(start, startZone, end, endZone, metadata,
+                    payload.optString("title").takeIf { it.isNotBlank() } ?: "WatchLink 수면 기록",
+                    null, listOf(stage))
+                client.insertRecords(listOf(record))
+            }
+            "workout" -> {
+                val exerciseType = HealthRecordMapping.exerciseType(payload.optString("exerciseType"))
+                val title = payload.optString("title", "운동").take(80)
+                client.insertRecords(listOf(ExerciseSessionRecord(start, startZone, end, endZone,
+                    metadata, exerciseType, title)))
+            }
         }
         val label = when (kind) {
             "steps" -> "걸음"
             "heartRate" -> "심박"
             "distance" -> "거리"
+            "oxygenSaturation" -> "혈중 산소"
+            "sleepSession" -> "수면"
+            "workout" -> "운동"
             else -> "활동 칼로리"
         }
         return "Health Connect에 $label 기록됨 · Samsung Health 표시 미확인"
+    }
+
+    private fun writePermission(kind: String) = when (kind) {
+        "steps" -> HealthPermission.getWritePermission(StepsRecord::class)
+        "heartRate" -> HealthPermission.getWritePermission(HeartRateRecord::class)
+        "distance" -> HealthPermission.getWritePermission(DistanceRecord::class)
+        "activeCalories" -> HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class)
+        "oxygenSaturation" -> HealthPermission.getWritePermission(OxygenSaturationRecord::class)
+        "sleepSession" -> HealthPermission.getWritePermission(SleepSessionRecord::class)
+        "workout" -> HealthPermission.getWritePermission(ExerciseSessionRecord::class)
+        else -> null
     }
 }

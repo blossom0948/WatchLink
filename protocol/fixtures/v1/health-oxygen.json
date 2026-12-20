@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000024",
+  "type": "health",
+  "timestamp": 1700000000000,
+  "ttlMs": 604800000,
+  "payload": {
+    "operation": "upsert",
+    "kind": "oxygenSaturation",
+    "sourceId": "synthetic-oxygen-fixture-1",
+    "startMs": 1699999900000,
+    "endMs": 1699999900000,
+    "value": 97.5,
+    "unit": "percent"
+  }
+}
