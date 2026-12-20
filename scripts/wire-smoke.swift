@@ -40,6 +40,17 @@ struct WireSmoke {
                      "cb7dde7fa15c24c561f7a7b5d9afd15ddc6220ea8b48cac3b2e029c7d7880a56")
         precondition(one.sas == "548913" && two.sas == one.sas && two.key == one.key)
 
+        let ledgerStore = MemoryLedgerStore()
+        var ledgerNow = 10_000
+        let firstLedger = MessageIdLedger(store: ledgerStore, nowMs: { ledgerNow })
+        precondition(firstLedger.claim("command-1", expiresAtMs: 20_000) == .accepted)
+        let restartedLedger = MessageIdLedger(store: ledgerStore, nowMs: { ledgerNow })
+        precondition(restartedLedger.claim("command-1", expiresAtMs: 20_000) == .duplicate)
+        ledgerNow = 20_000
+        precondition(restartedLedger.claim("command-1", expiresAtMs: 20_000) == .expired)
+        let expirationMessage = Wire.message("ping", ttlMs: 30_000)
+        precondition(Wire.expirationMs(expirationMessage) == (expirationMessage["timestamp"] as! Int) + 30_000)
+
         let source = URL(fileURLWithPath: #filePath)
         let root = source.deletingLastPathComponent().deletingLastPathComponent()
         let fixtureDirectory = root.appendingPathComponent("protocol/fixtures/v1")
@@ -54,6 +65,12 @@ struct WireSmoke {
         }
         let unknownType = Wire.message("unknown_v1_message")
         precondition(!Wire.valid(unknownType))
-        print("Wire smoke: framing, cross-platform pairing vector, and \(files.count) shared JSON fixtures passed")
+        print("Wire smoke: framing, cross-platform pairing, restart-safe deduplication, and \(files.count) shared JSON fixtures passed")
     }
+}
+
+private final class MemoryLedgerStore: MessageLedgerStore {
+    private var values: [String: Int] = [:]
+    func load() -> [String: Int] { values }
+    func save(_ values: [String: Int]) -> Bool { self.values = values; return true }
 }

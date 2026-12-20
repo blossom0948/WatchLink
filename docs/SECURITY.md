@@ -40,7 +40,7 @@ Android debug APK는 개발용 서명으로 생성됩니다. 배포 전 Android 
 - iPhone test peer는 BLE GATT를 사용하는 독립 개발 앱입니다. 실제 iPhone 설치에는 사용자가 설정한 Xcode 서명이 필요합니다.
 - Python relay stub은 `127.0.0.1:8765` loopback에만 연결할 수 있고 메모리에서 opaque ciphertext test payload를 처리합니다.
 - Stub에는 인증과 TLS가 없고 APNs를 호출하지 않습니다. 다른 host 또는 LAN에 바인딩하면 안 됩니다.
-- 프로토콜 메시지의 dedup cache는 현재 앱 프로세스 수명에 한정됩니다. 재부팅·재시작을 넘는 idempotency와 real BLE/relay failover는 미구현입니다.
+- 수신 메시지 중복 방지 정보는 본문을 제외한 message ID와 만료 시각만 저장하며 앱 프로세스 재시작 뒤에도 유지됩니다. 만료된 ID는 정리하고 최대 16,384개까지 보관합니다. 저장 공간이 차거나 저장에 실패하면 새 명령은 실행하지 않습니다. ID를 명령 실행 전에 기록하므로 중복 실행을 줄이는 대신, 기록 직후 앱이 종료되면 해당 명령을 놓칠 수 있습니다. 정확히 한 번 실행을 보장하지 않습니다. 이는 BLE 재전송 중복을 막는 범위이며, 실제 APNs/relay와 BLE 간 경로 전환은 아직 통합되지 않았습니다.
 - Synthetic health/call fixture의 `SIMULATED` 문자열은 실제 개인 데이터로 오인되지 않도록 합니다. Test peer는 통화·건강 샘플을 Android에 보내지 않습니다.
 
 ## Research boundaries

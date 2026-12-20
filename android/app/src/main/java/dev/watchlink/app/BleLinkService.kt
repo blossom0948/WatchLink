@@ -81,7 +81,7 @@ class BleLinkService : Service(), TransportEngine {
     private val queue = ArrayDeque<ByteArray>()
     private val reassembler = Reassembler()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val seenIds = LinkedHashSet<String>()
+    private lateinit var seenMessageIds: MessageIdLedger
     private lateinit var pairing: SecurePairing
     private lateinit var healthWriter: HealthWriter
     private lateinit var dailyControls: DailyControls
@@ -109,6 +109,11 @@ class BleLinkService : Service(), TransportEngine {
         super.onCreate()
         LinkRuntime.service = this
         pairing = SecurePairing(this)
+        seenMessageIds = MessageIdLedger(
+            SharedPreferencesMessageLedgerStore(
+                getSharedPreferences("watchlink_message_ledger", MODE_PRIVATE),
+            ),
+        )
         healthWriter = HealthWriter(this)
         dailyControls = DailyControls(this)
         val savedHideContent = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
@@ -320,9 +325,18 @@ class BleLinkService : Service(), TransportEngine {
         if (message.optString("type") != "secure" || !pairing.ready) return
         val plain = pairing.decrypt(message)
         val id = plain.optString("id")
-        synchronized(seenIds) {
-            if (!seenIds.add(id)) return
-            if (seenIds.size > 512) seenIds.remove(seenIds.first())
+        val expiration = MessageIdLedger.expiration(plain) ?: return
+        when (seenMessageIds.claim(id, expiration)) {
+            MessageClaim.ACCEPTED -> Unit
+            MessageClaim.DUPLICATE, MessageClaim.EXPIRED -> return
+            MessageClaim.FULL -> {
+                fail("중복 방지 저장 공간이 가득 찼습니다. 앱을 다시 열어 정리해 주세요")
+                return
+            }
+            MessageClaim.PERSISTENCE_FAILURE -> {
+                fail("명령 중복 방지 정보를 저장하지 못했습니다")
+                return
+            }
         }
         update { it.copy(lastSeen = System.currentTimeMillis(), status = "앱 연결됨") }
         val p = plain.optJSONObject("payload") ?: JSONObject()

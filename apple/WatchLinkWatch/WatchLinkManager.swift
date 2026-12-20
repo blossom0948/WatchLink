@@ -77,7 +77,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     private let reassembler = Reassembler()
     private var sendQueue: [Data] = []
     private var writing = false
-    private var seenIds: [String] = []
+    private let seenMessageIds = MessageIdLedger()
     private var batteryTimer: Timer?
 
     func start() {
@@ -273,9 +273,20 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         }
         guard pairing.ready, message["type"] as? String == "secure" else { return }
         let plain = try pairing.decrypt(message)
-        guard let id = plain["id"] as? String, !seenIds.contains(id) else { return }
-        seenIds.append(id)
-        if seenIds.count > 512 { seenIds.removeFirst() }
+        guard let id = plain["id"] as? String,
+              let expiration = Wire.expirationMs(plain) else { return }
+        switch seenMessageIds.claim(id, expiresAtMs: expiration) {
+        case .accepted:
+            break
+        case .duplicate, .expired:
+            return
+        case .full:
+            lastResult = "중복 방지 저장 공간이 가득 찼습니다"
+            return
+        case .persistenceFailure:
+            lastResult = "명령 중복 방지 정보를 저장하지 못했습니다"
+            return
+        }
         lastSeen = Date()
         let payload = plain["payload"] as? [String: Any] ?? [:]
         switch plain["type"] as? String {

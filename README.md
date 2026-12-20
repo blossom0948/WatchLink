@@ -12,7 +12,7 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.6.0 · versionCode 6 |
+| Android 버전 | 0.6.1 · versionCode 7 |
 | 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
@@ -80,7 +80,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.0)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.1 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.1)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 

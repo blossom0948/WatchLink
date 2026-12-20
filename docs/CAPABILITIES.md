@@ -26,7 +26,8 @@
 | watchOS 백그라운드 BLE alert | 구현·기기 미검증 | PUBLIC_API | SwiftUI bluetoothAlert task 등록. Apple은 background scan/timely alert 합산 최대 5회/rolling 24h 제한을 문서화 |
 | Samsung Health 최종 데이터 반영 | NOT_TESTED | NOT_TESTED | Health Connect write ACK로 판정하지 않음 |
 | APNs relay delivery | BLOCKED | BLOCKED | Local stub은 APNs를 보내지 않음. Apple push entitlement, APNs credential, TLS endpoint, app integration 필요 |
-| BLE와 relay cross-path dedup | Python deterministic harness 재현 | REPRODUCED_LAB | 11개 Python test 중 fake BLE 실패→relay→ACK 및 exactly-once case가 통과. Android/iPhone app에 delivery coordinator는 통합되지 않음 |
+| 앱 재시작 뒤 BLE 재전송 중복 억제 | 양 앱에 지속형 ID ledger 구현 | REPOSITORY_SAMPLE | 최대 16,384개 message ID와 만료만 저장. Android/Swift 시험은 포함되며 실기기 강제 종료·재부팅은 미검증 |
+| BLE와 relay 경로 전환 및 cross-path dedup | Python deterministic harness 재현 | REPRODUCED_LAB | 11개 Python test 중 fake BLE 실패→relay→ACK case가 통과. 실제 APNs·relay가 없어 Android/watchOS 앱에 연결되지 않음 |
 | Health incremental anchor/deletion | implemented | NOT_TESTED | Health Connect ACK 성공 뒤 anchor commit. 실기기 sensor, 권한, 삭제 동작은 미검증 |
 
 ## 제품이 가지는 근거 상태

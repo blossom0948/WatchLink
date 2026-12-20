@@ -84,7 +84,8 @@ internal object AppUpdateManager {
             val directory = File(context.cacheDir, "updates").apply { mkdirs() }
             val partial = File(directory, "WatchLink-update.apk.part")
             val apk = File(directory, "WatchLink-update.apk")
-            val connection = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
+            val requestUrl = cacheBustedDownloadUrl(release.downloadUrl)
+            val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = true
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -214,6 +215,13 @@ internal object AppUpdateManager {
         )
         return if (compareVersions(latest, installed) > 0) AppUpdateCheck.Available(installed, release)
         else AppUpdateCheck.Current(installed, latest)
+    }
+
+    internal fun cacheBustedDownloadUrl(url: String): String {
+        val hasDownloadParameter = url.substringAfter('?', "").substringBefore('#')
+            .split('&').any { it.substringBefore('=') == "download" }
+        if (hasDownloadParameter) return url
+        return url + if ('?' in url) "&download=1" else "?download=1"
     }
 
     internal fun compareVersions(left: String, right: String): Int {

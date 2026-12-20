@@ -8,7 +8,7 @@
 |---|---:|---|
 | 앱 BLE 서비스 검색, GATT 연결, indication 수신 | 예 | Android 광고 서비스와 양쪽 코드 빌드 확인. 워치 연결 미검증 |
 | iPhone CoreBluetooth 테스트 피어 | 예 | iPhone 13 mini 실기기에 Personal Team 서명으로 설치·실행, 내 시계/알림/진단 탭과 화면 켜짐 설정 확인. Galaxy radio test 미실행 |
-| 최대 8 KiB 메시지 프레이밍, 만료, 중복 억제 | 예 | Kotlin 테스트와 Swift 연동 벡터 통과 |
+| 최대 8 KiB 메시지 프레이밍, 만료, 중복 억제 | 예 | Kotlin/Swift 시험. 수신 message ID와 만료 시각을 저장해 앱 재시작 뒤에도 TTL 안의 재전송을 무시 |
 | 6자리 연결 확인과 암호화 | 예 | Kotlin 및 Swift 도출 키 벡터 일치. 기기 키 저장소 동작은 미검증 |
 | 워치 배터리 수신 | 예 | 워치 하드웨어 미검증 |
 | 양방향 기기 찾기 | 예 | Galaxy는 워치 햅틱 요청, 워치는 Galaxy 알림음 요청. OEM·실제 워치 결과 미검증 |
@@ -27,7 +27,8 @@
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
 | 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
 | APNs 중계, 원격 서버 | 아니요 | Apple push 권한·credential과 TLS server가 없어 local stub만 존재 |
-| BLE/relay 전달 전환과 중복 억제 | 일부 | fake transport와 TTL/ACK 로컬 실험기만 있음. 앱 통합은 없음 |
+| BLE/relay 전달 전환 | 아니요 | real relay는 APNs 자격 증명과 공개 TLS 서버가 없어 앱에 연결하지 않음. 테스트 전송기만 존재 |
+| 앱 재시작을 넘는 BLE 명령 중복 억제 | 예 | Android SharedPreferences와 watchOS UserDefaults에 ID/만료 시각만 저장. 16,384개 상한. 실기기 강제 종료·재부팅 동작은 미검증 |
 | iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |
 | Samsung Camera 앱 원격 셔터 | 아니요 | 워치 셔터는 WatchLink CameraX 화면에 연결됨. Samsung Camera 앱 연동은 미구현 |
 | 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | WatchLink GATT가 Galaxy SIM HFP 오디오 장치가 아니며 지원되는 연결 경로가 없음 |

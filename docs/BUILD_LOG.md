@@ -156,3 +156,21 @@ Incoming Galaxy notifications now request watchOS local alerts when the WatchLin
 | Galaxy ↔ Series 7 GPS hardware test | NOT_RUN · requires both physical devices |
 
 Apple Watch native system settings, Apple initial activation without an iPhone, Galaxy SIM HFP audio routing, and APNs relay remain blocked by platform/API and signing/server requirements. Samsung Health UI ingestion still needs a physical Galaxy check.
+
+## 2026-12-21 · 02:00 KST · WatchLink 0.6.1
+
+앱 내 업데이트 요청에 GitHub Release CDN 캐시 우회 쿼리를 추가했습니다. 수신 BLE 메시지 중복 방지는 Android SharedPreferences와 watchOS UserDefaults에 ID와 TTL 만료만 저장하도록 바꿨습니다. 앱 재시작 뒤에도 만료 전 명령을 거부하며 저장 실패 또는 ledger 상한 도달 시 명령을 실행하지 않습니다.
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android unit tests | PASS · 23 tests, 0 failures |
+| watchOS and iOS test-peer generic builds | PASS · compile only |
+| Swift wire fixtures and ledger smoke | PASS · 27 JSON fixtures |
+| Python transport/relay tests | PASS · 11 tests |
+| APK identity | `dev.watchlink.app` · v0.6.1 · versionCode 7 |
+| APK size / SHA-256 | 44,153,223 bytes · `786ff9d89e52bed4bedf69e44530616f0cdc92a16a24fdf45555a3dd32354c43` |
+| APK signer | PASS · matches v0.5.0 digest |
+| Galaxy ↔ Series 7 GPS hardware test | NOT_RUN · requires both physical devices |
+
+real APNs fallback and BLE/relay path transition remain unintegrated because there is no APNs signing credential or deployed TLS relay. New ledger behavior is covered by code and local tests, but app termination/reboot behavior on a physical watch/Galaxy still needs verification.

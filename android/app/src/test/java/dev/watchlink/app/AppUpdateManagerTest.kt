@@ -58,6 +58,16 @@ class AppUpdateManagerTest {
         assertTrue(check is AppUpdateCheck.Current)
     }
 
+    @Test
+    fun addsCacheBusterToPublicReleaseAssetDownload() {
+        assertEquals(
+            "https://github.com/example/WatchLink/releases/download/v0.6.1/WatchLink-android.apk?download=1",
+            AppUpdateManager.cacheBustedDownloadUrl(
+                "https://github.com/example/WatchLink/releases/download/v0.6.1/WatchLink-android.apk",
+            ),
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun refusesReleaseAssetFromAnotherHost() {
         AppUpdateManager.parseLatestRelease(

@@ -42,6 +42,19 @@ enum Wire {
         return timestamp <= nowMs + 60_000 && nowMs - timestamp <= ttl
     }
 
+    static func expirationMs(_ message: [String: Any]) -> Int? {
+        guard let timestamp = message["timestamp"] as? Int else { return nil }
+        let ttl: Int
+        if let value = message["ttlMs"] {
+            guard let parsed = value as? Int, parsed >= 1, parsed <= 604_800_000 else { return nil }
+            ttl = parsed
+        } else {
+            ttl = 300_000
+        }
+        let (expiration, overflow) = timestamp.addingReportingOverflow(ttl)
+        return overflow ? nil : expiration
+    }
+
     static func encode(_ message: [String: Any]) throws -> Data {
         let data = try JSONSerialization.data(withJSONObject: message)
         guard data.count <= maxBytes else { throw WireError.tooLarge }
@@ -55,6 +68,73 @@ enum Wire {
     }
 
     enum WireError: Error { case invalid, tooLarge }
+}
+
+enum MessageClaim { case accepted, duplicate, expired, full, persistenceFailure }
+
+protocol MessageLedgerStore {
+    func load() -> [String: Int]
+    func save(_ values: [String: Int]) -> Bool
+}
+
+final class UserDefaultsMessageLedgerStore: MessageLedgerStore {
+    private let defaults: UserDefaults
+    private let key: String
+
+    init(defaults: UserDefaults = .standard, key: String = "watchLink.receivedMessageIds.v1") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    func load() -> [String: Int] {
+        guard let saved = defaults.dictionary(forKey: key) else { return [:] }
+        return saved.reduce(into: [:]) { result, entry in
+            if let expiration = entry.value as? NSNumber, !entry.key.isEmpty {
+                result[entry.key] = expiration.intValue
+            }
+        }
+    }
+
+    func save(_ values: [String: Int]) -> Bool {
+        defaults.set(values, forKey: key)
+        return true
+    }
+}
+
+/// Persists message IDs and expiry only so duplicate encrypted commands stay inert after relaunch.
+final class MessageIdLedger {
+    static let defaultCapacity = 16_384
+    private let store: MessageLedgerStore
+    private let nowMs: () -> Int
+    private let capacity: Int
+    private let lock = NSLock()
+    private var entries: [String: Int]
+
+    init(store: MessageLedgerStore = UserDefaultsMessageLedgerStore(),
+         nowMs: @escaping () -> Int = { Int(Date().timeIntervalSince1970 * 1000) },
+         capacity: Int = MessageIdLedger.defaultCapacity) {
+        precondition(capacity > 0)
+        self.store = store
+        self.nowMs = nowMs
+        self.capacity = capacity
+        self.entries = store.load()
+    }
+
+    func claim(_ id: String, expiresAtMs: Int) -> MessageClaim {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = nowMs()
+        guard !id.isEmpty, id.utf8.count <= 128, expiresAtMs > now else { return .expired }
+        entries = entries.filter { $0.value > now }
+        if entries[id] != nil { return .duplicate }
+        guard entries.count < capacity else { return .full }
+        entries[id] = expiresAtMs
+        guard store.save(entries) else {
+            entries.removeValue(forKey: id)
+            return .persistenceFailure
+        }
+        return .accepted
+    }
 }
 
 struct Fragmenter {
