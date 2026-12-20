@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class MainTab(val label: String) {
     Link("내 시계"), Notifications("알림"), Calls("전화"), Health("건강"), Settings("설정"),
+    Calendar("캘린더"), Weather("날씨"), Contacts("연락처"),
     Gallery("기능"), Discover("발견하기")
 }
 
@@ -363,6 +364,9 @@ private fun WatchLinkScreen(activity: MainActivity) {
                         MainTab.Discover -> DiscoverPage(
                             onNavigate = { tab = it },
                         )
+                        MainTab.Calendar -> CalendarPage(activity)
+                        MainTab.Weather -> WeatherPage(activity)
+                        MainTab.Contacts -> ContactsPage(activity)
                         }
                 }
             }
@@ -393,6 +397,9 @@ private fun PageHeading(tab: MainTab, onBack: () -> Unit) {
         MainTab.Calls -> "Galaxy 통화 제어"
         MainTab.Health -> "걸음·심박·활동 기록"
         MainTab.Settings -> "개인정보와 연결 진단"
+        MainTab.Calendar -> "다음 7일 일정을 워치로"
+        MainTab.Weather -> "도시 날씨를 워치로"
+        MainTab.Contacts -> "직접 고른 연락처만 공유"
         MainTab.Gallery -> "WatchLink 기능을 둘러보세요"
         MainTab.Discover -> "처음 연결하는 방법과 지원 범위"
     }
@@ -424,6 +431,9 @@ private fun LinkPage(
             HomeRoute("알림", "미러링할 앱을 선택하고 답장을 관리합니다", MainTab.Notifications),
             HomeRoute("전화", "통화 수락·거절 요청과 동반 기기 상태", MainTab.Calls),
             HomeRoute("건강", "HealthKit과 Health Connect 기록", MainTab.Health),
+            HomeRoute("캘린더", "다음 7일 일정 제목과 시간만 공유", MainTab.Calendar),
+            HomeRoute("날씨", "도시를 선택해 현재 날씨 공유", MainTab.Weather),
+            HomeRoute("연락처", "직접 선택한 번호를 워치에 공유", MainTab.Contacts),
             HomeRoute("개인정보 및 연결 진단", "알림 가리기, 권한, 연결 정보", MainTab.Settings),
         )
     }
@@ -546,6 +556,9 @@ private fun HomeRouteRow(route: HomeRoute, onClick: () -> Unit) {
         MainTab.Calls -> Color(0xFF34C759)
         MainTab.Health -> Color(0xFFFF3B30)
         MainTab.Settings -> Color(0xFF8E8E93)
+        MainTab.Calendar -> Color(0xFF5856D6)
+        MainTab.Weather -> Color(0xFF5AC8FA)
+        MainTab.Contacts -> Color(0xFFAF52DE)
         MainTab.Link -> MaterialTheme.colorScheme.primary
         MainTab.Gallery -> Color(0xFFAF52DE)
         MainTab.Discover -> Color(0xFF5E5CE6)
@@ -574,6 +587,9 @@ private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
     val calls = HomeRoute("전화 제어", "권한이 허용된 통화 동작 요청", MainTab.Calls)
     val health = HomeRoute("건강 동기화", "HealthKit과 Health Connect 연동", MainTab.Health)
     val controls = HomeRoute("음악과 기기 찾기", "재생 제어와 워치 햅틱 요청", MainTab.Link)
+    val calendar = HomeRoute("캘린더", "다음 7일 일정 공유", MainTab.Calendar)
+    val weather = HomeRoute("날씨", "선택한 도시의 현재 날씨", MainTab.Weather)
+    val contacts = HomeRoute("연락처", "직접 고른 번호만 워치에 공유", MainTab.Contacts)
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         GroupCard {
@@ -603,6 +619,20 @@ private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
             FeatureTile(health, "권한 필요", Color(0xFFFF3B30), Modifier.weight(1f)) {
                 onNavigate(health.tab)
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FeatureTile(calendar, "권한 필요", Color(0xFF5856D6), Modifier.weight(1f)) {
+                onNavigate(calendar.tab)
+            }
+            FeatureTile(weather, "도시 선택", Color(0xFF5AC8FA), Modifier.weight(1f)) {
+                onNavigate(weather.tab)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FeatureTile(contacts, "선택 공유", Color(0xFFAF52DE), Modifier.weight(1f)) {
+                onNavigate(contacts.tab)
+            }
+            Spacer(Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FeatureTile(calls, "OS 지원 확인 필요", Color(0xFF34C759), Modifier.weight(1f)) {
@@ -1030,7 +1060,7 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
 }
 
 @Composable
-private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(
@@ -1096,6 +1126,46 @@ private fun NavigationGlyph(tab: MainTab, color: Color, size: androidx.compose.u
                         line, cap = StrokeCap.Round)
                 }
             }
+            MainTab.Calendar -> {
+                val left = this.size.width * .20f
+                val top = this.size.height * .20f
+                val width = this.size.width * .60f
+                val height = this.size.height * .62f
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
+                    androidx.compose.ui.geometry.Size(width, height), androidx.compose.ui.geometry.CornerRadius(line * 1.6f), style = Stroke(line))
+                drawLine(color, androidx.compose.ui.geometry.Offset(left, top + height * .26f),
+                    androidx.compose.ui.geometry.Offset(left + width, top + height * .26f), line, cap = StrokeCap.Round)
+                drawCircle(color, line, androidx.compose.ui.geometry.Offset(left + width * .28f, top + height * .53f))
+                drawCircle(color, line, androidx.compose.ui.geometry.Offset(left + width * .70f, top + height * .53f))
+                drawCircle(color, line, androidx.compose.ui.geometry.Offset(left + width * .28f, top + height * .78f))
+            }
+            MainTab.Weather -> {
+                val cx = this.size.width * .43f
+                val cy = this.size.height * .50f
+                drawCircle(color, this.size.width * .16f, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(line))
+                for (i in 0 until 8) {
+                    val angle = i * (Math.PI / 4.0)
+                    val inner = this.size.width * .21f
+                    val outer = this.size.width * .31f
+                    drawLine(color,
+                        androidx.compose.ui.geometry.Offset(cx + (inner * kotlin.math.cos(angle)).toFloat(), cy + (inner * kotlin.math.sin(angle)).toFloat()),
+                        androidx.compose.ui.geometry.Offset(cx + (outer * kotlin.math.cos(angle)).toFloat(), cy + (outer * kotlin.math.sin(angle)).toFloat()),
+                        line, cap = StrokeCap.Round)
+                }
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(this.size.width * .42f, this.size.height * .48f),
+                    androidx.compose.ui.geometry.Size(this.size.width * .45f, this.size.height * .26f),
+                    androidx.compose.ui.geometry.CornerRadius(this.size.width * .12f), style = Stroke(line))
+            }
+            MainTab.Contacts -> {
+                drawCircle(color, this.size.width * .16f,
+                    androidx.compose.ui.geometry.Offset(this.size.width * .50f, this.size.height * .34f), style = Stroke(line))
+                path.moveTo(this.size.width * .20f, this.size.height * .84f)
+                path.cubicTo(this.size.width * .22f, this.size.height * .61f, this.size.width * .36f, this.size.height * .53f,
+                    this.size.width * .50f, this.size.height * .53f)
+                path.cubicTo(this.size.width * .64f, this.size.height * .53f, this.size.width * .78f, this.size.height * .61f,
+                    this.size.width * .80f, this.size.height * .84f)
+                drawPath(path, color, style = Stroke(line, cap = StrokeCap.Round))
+            }
             MainTab.Gallery -> {
                 val box = this.size.width * 0.31f
                 val gap = this.size.width * 0.09f
@@ -1152,7 +1222,7 @@ private fun WatchGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge.copy(
         letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold,
     ), color = MaterialTheme.colorScheme.onSurfaceVariant)

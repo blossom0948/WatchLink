@@ -31,6 +31,9 @@ struct WatchLinkWatchApp: App {
                         NavigationLink("전화 제어") { CallView(link: link) }
                         NavigationLink("건강 동기화") { HealthView(link: link) }
                         NavigationLink("음악 · 폰 찾기") { DailyView(link: link) }
+                        NavigationLink("캘린더") { CalendarView(link: link) }
+                        NavigationLink("날씨") { WeatherView(link: link) }
+                        NavigationLink("연락처") { SharedContactsView(link: link) }
                     }
                     Section("기기") {
                         Label("워치 배터리", systemImage: "battery.75")
@@ -186,5 +189,104 @@ private struct DailyView: View {
         }
         .navigationTitle("빠른 제어")
         .disabled(!link.isPaired)
+    }
+}
+
+private struct CalendarView: View {
+    @ObservedObject var link: WatchLinkManager
+    var body: some View {
+        List {
+            Section("다음 7일") {
+                Text(link.calendarStatus).font(.caption).foregroundStyle(.secondary)
+                if link.calendarEvents.isEmpty {
+                    Text("Galaxy 앱에서 일정 공유를 눌러주세요")
+                        .font(.caption)
+                } else {
+                    ForEach(link.calendarEvents) { event in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(event.title).font(.headline).lineLimit(2)
+                            Text(event.start.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2).foregroundStyle(.secondary)
+                            Text("종료 \(event.end.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }.navigationTitle("캘린더")
+    }
+}
+
+private struct WeatherView: View {
+    @ObservedObject var link: WatchLinkManager
+    var body: some View {
+        List {
+            if let weather = link.currentWeather {
+                Section(weather.location) {
+                    Text("\(weather.temperatureC.formatted(.number.precision(.fractionLength(0))))°")
+                        .font(.system(size: 42, weight: .semibold, design: .rounded))
+                    Text(weather.condition).font(.headline)
+                    LabeledContent("체감", value: "\(weather.feelsLikeC.formatted(.number.precision(.fractionLength(0))))°")
+                    LabeledContent("습도", value: "\(weather.humidityPercent)%")
+                    LabeledContent("바람", value: "\(weather.windKmh.formatted(.number.precision(.fractionLength(0)))) km/h")
+                    LabeledContent("강수", value: "\(weather.precipitationMm.formatted(.number.precision(.fractionLength(1)))) mm")
+                    Text("\(link.weatherStatus) · \(weather.source)")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            } else {
+                ContentUnavailableView("날씨 없음", systemImage: "cloud.sun", description: Text(link.weatherStatus))
+            }
+        }.navigationTitle("날씨")
+    }
+}
+
+private struct SharedContactsView: View {
+    @ObservedObject var link: WatchLinkManager
+    var body: some View {
+        List {
+            Section(link.contactsStatus) {
+                if link.sharedContacts.isEmpty {
+                    Text("Galaxy에서 연락처를 골라 워치로 보내주세요")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(link.sharedContacts) { contact in
+                    NavigationLink {
+                        ContactDetailView(link: link, contact: contact)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(contact.name).font(.headline)
+                            Text(contact.number).font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }.navigationTitle("연락처")
+    }
+}
+
+private struct ContactDetailView: View {
+    @ObservedObject var link: WatchLinkManager
+    let contact: WatchSharedContact
+    @State private var requested = false
+    var body: some View {
+        List {
+            Section(contact.name) {
+                Text(contact.number).font(.headline)
+                Button {
+                    link.requestDial(contact.number)
+                    requested = true
+                } label: {
+                    Label("Galaxy에서 전화 확인", systemImage: "phone.arrow.up.right")
+                }
+                .disabled(!link.isPaired)
+                if requested {
+                    Text("Galaxy에 확인 알림을 보냈습니다. 번호를 확인한 뒤 직접 발신하세요.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("전화는 Galaxy의 확인을 거쳐 발신됩니다.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }.navigationTitle("연락처")
     }
 }

@@ -19,6 +19,31 @@ struct MirroredCall {
     let maskedNumber: String
 }
 
+struct WatchCalendarEvent: Identifiable {
+    let id: String
+    let title: String
+    let start: Date
+    let end: Date
+}
+
+struct WatchWeatherSnapshot {
+    let location: String
+    let temperatureC: Double
+    let feelsLikeC: Double
+    let humidityPercent: Int
+    let precipitationMm: Double
+    let condition: String
+    let windKmh: Double
+    let localTime: String
+    let source: String
+}
+
+struct WatchSharedContact: Identifiable {
+    let id: String
+    let name: String
+    let number: String
+}
+
 final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     @Published var status = "연결되지 않음"
     @Published var batteryPercent: Int?
@@ -31,6 +56,12 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     @Published var healthStatus = "동기화 전"
     @Published var hideNotificationContent = false
     @Published var settingsStatus = "앱 설정 동기화 대기"
+    @Published var calendarEvents: [WatchCalendarEvent] = []
+    @Published var calendarStatus = "Galaxy에서 일정을 공유해 주세요"
+    @Published var currentWeather: WatchWeatherSnapshot?
+    @Published var weatherStatus = "Galaxy에서 도시 날씨를 공유해 주세요"
+    @Published var sharedContacts: [WatchSharedContact] = []
+    @Published var contactsStatus = "Galaxy에서 연락처를 선택해 공유해 주세요"
     private var settingsSyncPending = false
 
     private var central: CBCentralManager?
@@ -185,6 +216,52 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                 name: payload["name"] as? String ?? "",
                 maskedNumber: payload["maskedNumber"] as? String ?? "")
             currentCall = call.state == "DISCONNECTED" ? nil : call
+        case "calendar_snapshot":
+            let values = (payload["events"] as? [[String: Any]] ?? []).prefix(8)
+            calendarEvents = values.compactMap { item in
+                guard let title = item["title"] as? String,
+                      let start = (item["startMs"] as? NSNumber)?.doubleValue,
+                      let end = (item["endMs"] as? NSNumber)?.doubleValue,
+                      end >= start else { return nil }
+                return WatchCalendarEvent(
+                    id: item["id"] as? String ?? UUID().uuidString,
+                    title: String(title.prefix(100)),
+                    start: Date(timeIntervalSince1970: start / 1000),
+                    end: Date(timeIntervalSince1970: end / 1000))
+            }
+            calendarStatus = calendarEvents.isEmpty ? "다음 7일 일정이 없습니다" : "\(calendarEvents.count)개 일정 · Galaxy에서 동기화됨"
+            sendSecure(Wire.message("result", ["for": id, "status": "calendar_received", "count": calendarEvents.count]))
+        case "weather_snapshot":
+            guard let location = payload["location"] as? String,
+                  let temperature = (payload["temperatureC"] as? NSNumber)?.doubleValue else {
+                sendSecure(Wire.message("result", ["for": id, "status": "weather_invalid"]))
+                return
+            }
+            currentWeather = WatchWeatherSnapshot(
+                location: String(location.prefix(80)),
+                temperatureC: temperature,
+                feelsLikeC: (payload["feelsLikeC"] as? NSNumber)?.doubleValue ?? temperature,
+                humidityPercent: min(100, max(0, (payload["humidityPercent"] as? NSNumber)?.intValue ?? 0)),
+                precipitationMm: max(0, (payload["precipitationMm"] as? NSNumber)?.doubleValue ?? 0),
+                condition: String((payload["condition"] as? String ?? "날씨").prefix(40)),
+                windKmh: max(0, (payload["windKmh"] as? NSNumber)?.doubleValue ?? 0),
+                localTime: String((payload["localTime"] as? String ?? "").prefix(40)),
+                source: String((payload["source"] as? String ?? "").prefix(40)))
+            weatherStatus = "마지막 공유 · \(currentWeather?.localTime ?? "")"
+            sendSecure(Wire.message("result", ["for": id, "status": "weather_received"]))
+        case "contacts_snapshot":
+            let values = (payload["contacts"] as? [[String: Any]] ?? []).prefix(20)
+            sharedContacts = values.compactMap { item in
+                guard let name = item["name"] as? String,
+                      let number = item["number"] as? String,
+                      !name.isEmpty, !number.isEmpty else { return nil }
+                return WatchSharedContact(
+                    id: String((item["id"] as? String ?? UUID().uuidString).prefix(64)),
+                    name: String(name.prefix(80)),
+                    number: String(number.prefix(40)))
+            }
+            contactsStatus = "\(sharedContacts.count)명 · Galaxy에서 동기화됨"
+            sendSecure(Wire.message("result", ["for": id, "status": "contacts_received", "count": sharedContacts.count]))
         case "result": lastResult = payload["status"] as? String
         case "find_watch":
             WKInterfaceDevice.current().play(.notification)

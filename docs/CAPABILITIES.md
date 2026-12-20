@@ -16,6 +16,10 @@
 | Watch에서 Galaxy SIM 양방향 오디오 | RESEARCH | NOT_TESTED | BLE와 HFP/SCO 분리. 실제 Watch audio route 확인 전 기능 완료 불가 |
 | Health Connect 걸음·심박·거리·활동 칼로리 읽기/쓰기 | provider와 항목별 권한 필요 | PUBLIC_API | Android 읽기 화면은 오늘 집계/최근 심박. Samsung Health UI 반영 미확인 |
 | HealthKit 최근 기록 읽기 | Watch 앱 권한 필요 | PUBLIC_API | 최근 24시간, 유형별 최대 100개 샘플. 걸음·심박·거리·활동 칼로리 |
+| Android Calendar Provider 일정 조회 | `READ_CALENDAR`를 사용자가 승인해야 함 | PUBLIC_API | 다음 7일에서 최대 8개 제목/시각을 워치로 보냄. 실기기 데이터 확인 전 |
+| Open-Meteo 도시 검색 및 현재 날씨 | 도시 검색 API 사용 | PUBLIC_API | 수동 도시 선택과 새로고침, 위치 권한 없음. 네트워크/지역 응답은 실기기 확인 전 |
+| Android 연락처 선택기 | 사용자가 ACTION_PICK에서 전화번호를 선택 | PUBLIC_API | 전체 주소록 권한 없이 최대 20개 공유. 워치 발신은 Galaxy 확인 알림으로 요청 |
+| Galaxy CameraX 원격 셔터 | 미구현 | NOT_TESTED | Galaxy 앱 내 카메라 preview/session과 워치 명령 연결이 남음 |
 | Android → Watch 햅틱 찾기 | 앱 BLE 연결 필요 | PUBLIC_API | 워치에서 notification haptic 요청 후 결과 회신. 손목에서 감지되는지는 미검증 |
 | WatchLink 알림 개인정보 설정 | 양쪽 앱 페어링 시 동기화 | PUBLIC_API | 앱 내부 숨김 설정만 적용. Apple Watch 시스템 설정은 변경하지 않음 |
 | HealthKit 실기기 수집 | NOT_TESTED | NOT_TESTED | SE 2 실기기 및 HealthKit consent 필요 |

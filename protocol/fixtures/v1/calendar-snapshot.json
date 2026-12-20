@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "fixture-calendar-001",
+  "type": "calendar_snapshot",
+  "timestamp": 1700000000000,
+  "ttlMs": 60000,
+  "payload": {
+    "rangeDays": 7,
+    "events": [
+      {"id": "event-0-1766253600000", "title": "팀 미팅", "startMs": 1766253600000, "endMs": 1766257200000}
+    ]
+  }
+}

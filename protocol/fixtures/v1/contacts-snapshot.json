@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "fixture-contacts-001",
+  "type": "contacts_snapshot",
+  "timestamp": 1700000000000,
+  "ttlMs": 60000,
+  "payload": {
+    "contacts": [
+      { "id": "contact-1", "name": "WatchLink 테스트", "number": "+821012345678" }
+    ],
+    "sentAtMs": 1700000000000
+  }
+}

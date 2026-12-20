@@ -12,7 +12,7 @@ Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watc
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.2.0 · versionCode 2 |
+| Android 버전 | 0.3.0 · versionCode 3 |
 | 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
@@ -31,6 +31,9 @@ Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watc
 - 연결을 확인한 뒤 통화 수락, 거절, 종료 요청
 - HealthKit의 최근 24시간 걸음 수, 심박, 이동 거리, 활동 칼로리를 Health Connect에 복사
 - Health Connect의 오늘 걸음·거리·활동 칼로리 합계와 가장 최근 심박을 Galaxy 앱에서 조회
+- 다음 7일 Android 캘린더 일정 제목과 시간 공유
+- 도시 검색으로 Open-Meteo 현재 날씨를 조회하고 워치에 공유, 위치 권한은 요청하지 않음
+- 주소록에서 사용자가 고른 연락처 최대 20명을 공유하고 Galaxy 발신 확인 요청
 - Android 미디어 세션의 재생, 일시정지, 이전 곡, 다음 곡 제어
 - 버튼을 눌렀을 때 Galaxy 알림 소리를 최대 5초 재생
 - 두 앱 사이의 ECDH 키 합의, 6자리 사용자 확인 코드, AES-GCM 암호화
@@ -55,6 +58,8 @@ Apple Watch Companion, AWACTIWOW, Cross, OpiConnect 등 비슷한 upstream 저�
 
 Samsung Health가 Health Connect 기록을 읽어 표시하는지는 앱 권한 및 기기별 설정에 따라 달라집니다. 현재 상태 메시지는 Health Connect 저장 결과를 나타냅니다.
 
+캘린더 공유는 사용자가 권한을 승인한 뒤 다음 7일의 최대 8개 일정 제목과 시간을 전송합니다. 날씨 화면은 도시 이름과 선택 좌표를 Open-Meteo에 요청하고, 연락처 화면은 Android 선택기에서 고른 번호만 WatchLink 연결로 보냅니다. 이 세 화면은 앱 연결과 단위·통합 컴파일 검사를 통과했지만 Galaxy와 SE 2 실기기에서 데이터 수신을 아직 확인하지 않았습니다. 원격 카메라 셔터, 프로덕션 APNs/FCM relay, 워치 통화 오디오 전달은 아직 구현되지 않았습니다.
+
 ## 바로 빌드하기
 
 ### Android
@@ -73,7 +78,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 현재 [v0.2.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.2.0)에 APK를 올렸습니다. 이후 안정 Release에 `WatchLink-android.apk` 파일과 `v0.2.1` 같은 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 현재 [v0.3.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.3.0)에 APK를 올렸습니다. 후속 안정 Release에 `WatchLink-android.apk` 파일과 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 

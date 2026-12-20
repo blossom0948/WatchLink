@@ -1,6 +1,6 @@
 # 구현 상태
 
-2026-12-20 기준으로 정리했습니다. `확인됨`은 현재 Mac에서 실행한 빌드나 테스트 결과입니다. `미검증` 기능은 소스가 컴파일되더라도 실제 장치에서 성공했다고 판단하지 않습니다.
+2026-12-21 기준으로 정리했습니다. `확인됨`은 현재 Mac에서 실행한 빌드나 테스트 결과입니다. `미검증` 기능은 소스가 컴파일되더라도 실제 장치에서 성공했다고 판단하지 않습니다.
 
 ## 기능 상태
 
@@ -17,6 +17,9 @@
 | Android 통화 상태와 버튼 요청 | 예 | Companion 등록과 실제 SIM 통화 미검증 |
 | HealthKit 걸음·심박·거리·활동 칼로리 읽기와 Health Connect 쓰기 | 예 | 양 앱 컴파일. HealthKit 및 Samsung Health 미검증 |
 | Health Connect 오늘 걸음·심박·거리·활동 칼로리 읽기 | 예 | 권한별 조회 코드 빌드. provider 데이터는 미검증 |
+| 다음 7일 캘린더 제목·시간 공유 | 예 | Android 권한 요청, 일정 조회, BLE snapshot, 워치 목록 및 ACK 코드 빌드. 실기기 미검증 |
+| 도시 검색과 현재 날씨 공유 | 예 | Open-Meteo 요청, 저장 도시 갱신, BLE snapshot, 워치 화면 및 ACK 빌드. 네트워크 실기기 미검증 |
+| 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
 | 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
 | Apple Watch 앱 참고 Android 화면 | 예 | 내 시계·기능·발견하기 탐색과 기능 카드 구현, 빌드/단위 테스트 통과. 새 화면 에뮬레이터 렌더는 System UI ANR로 보류 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
@@ -24,7 +27,7 @@
 | APNs 중계, 원격 서버 | 아니요 | 테스트용 loopback in-memory relay stub만 있음. APNs/FCM은 없음 |
 | BLE/relay 전달 전환과 중복 억제 | 일부 | fake transport와 TTL/ACK 로컬 실험기만 있음. 앱 통합은 없음 |
 | iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |
-| 워치 카메라 촬영, 캘린더, 날씨, 연락처 | 아니요 | 별도 UI와 권한 흐름이 필요함 |
+| Galaxy 카메라 원격 촬영 | 아니요 | Android 앱 안에서 CameraX preview와 shutter session을 구현해야 함. 외부 카메라 앱은 원격 셔터 API를 제공하지 않음 |
 | 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | 버튼 제어와 음성 전달은 별개 기능 |
 
 ## 백그라운드 BLE
@@ -53,6 +56,6 @@ Android는 `connectedDevice` 타입의 foreground service를 표시합니다. �
 - 음악 제어는 활성 미디어 세션과 해당 앱의 지원 여부에 따라 결과가 다릅니다.
 - 기기 찾기는 Galaxy의 알림 소리 재생 요청입니다. 무음 모드, 방해 금지, 볼륨, 제조사 설정의 결과를 강제로 덮어쓰지 않습니다.
 - Galaxy에서 워치 찾기는 watchOS 앱이 notification 햅틱을 요청합니다. 실제 햅틱 전달, 손목 착용, 무음 상태는 워치에서 확인해야 합니다.
-- 로그 수집 서버나 외부 데이터 API는 없습니다.
+- 로그 수집 서버는 없습니다. 날씨 검색과 조회 때 입력 도시명과 선택 좌표를 Open-Meteo API로 요청합니다.
 - 앱 업데이트 저장소는 공개 `blossom0948/WatchLink`입니다. 후속 Release APK는 현재 설치본과 같은 signing certificate를 써야 하며, Android 설치 확인도 사용자가 승인해야 합니다.
 

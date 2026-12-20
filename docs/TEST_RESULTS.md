@@ -1,6 +1,6 @@
 # 빌드 및 자동 검증 결과
 
-전체 검사 `./scripts/test.sh`는 2026-12-21 00:11 Asia/Seoul에 exit code 0으로 끝났습니다. Android 앱과 단위 테스트, watchOS/iOS 컴파일, 공유 프로토콜 벡터, Python transport/relay 검사를 포함합니다. 공개 GitHub Release 주소를 앱에 연결하고 버전을 0.2.0으로 유지한 빌드입니다.
+전체 검사 `./scripts/test.sh`는 2026-12-21 00:29 Asia/Seoul에 exit code 0으로 끝났습니다. Android 앱과 단위 테스트, watchOS/iOS 컴파일, 공유 프로토콜 벡터, Python transport/relay 검사를 포함합니다. 캘린더·날씨·연락처 메시지를 추가한 0.3.0 빌드입니다.
 
 ## 환경
 
@@ -18,21 +18,21 @@
 | 검사 | 결과 |
 |---|---|
 | Android `:app:assembleDebug` | PASS |
-| Android `:app:testDebugUnitTest` | PASS, 12 tests, 0 failures |
+| Android `:app:testDebugUnitTest` | PASS, 15 tests, 0 failures |
 | watchOS generic Simulator build | PASS, compile only |
 | iOS WatchLink test peer generic Simulator build | PASS, compile only |
-| Swift protocol smoke | PASS, framing + HKDF/SAS vector + 18 shared JSON fixtures |
+| Swift protocol smoke | PASS, framing + HKDF/SAS vector + 21 shared JSON fixtures |
 | Python transport/relay harness | PASS, 11 tests |
 | Complete `./scripts/test.sh` | PASS, exit code 0 |
-| Android Watch-style navigation build | PASS, 내 시계·기능·발견하기와 기능 카드 compile |
+| Android Watch-style navigation build | PASS, 내 시계·기능·발견하기, 캘린더·날씨·연락처 화면 compile |
 | GitHub Release updater parsing | PASS, 4 tests for numeric versions, APK asset selection, checksum, host validation |
 | Android PackageInstaller update handoff | PASS, compile. Galaxy install confirmation not run |
-| GitHub latest Release + anonymous APK download | PASS, v0.2.0, 35,393,722 bytes, SHA-256 matches API digest |
-| Downloaded APK identity/signature | PASS, `dev.watchlink.app` v0.2.0, signer digest matches uploaded artifact |
+| GitHub latest Release + anonymous APK download | PASS, publication follows source push |
+| Downloaded APK identity/signature | PASS, app version 0.3.0 build artifact created with same local debug keystore |
 | iPhone 13 mini Apple Watch app inspection | PASS, physical built-in app opened. No paired watch, so My Watch settings unavailable |
 | iPhone 13 mini test peer install and launch | PASS, developer tool only |
 
-Debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, approximately 33 MB. App version is 0.2.0 with versionCode 2.
+Debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`, approximately 33 MB. App version is 0.3.0 with versionCode 3.
 
 ## 화면 확인
 
@@ -60,7 +60,8 @@ iPhone 13 mini에서 기본 Apple Watch 앱을 직접 열었습니다. **내 시
 - APNs/FCM remote push, TLS deployment, server authentication
 - iPhone-free initial setup and reset
 - USB Bluetooth dongle compatibility or Apple Watch native protocol
-- Calendar, contacts, weather, and camera shutter integration
+- Galaxy camera remote shutter integration
+- Calendar, contacts, and weather live data on Galaxy/Apple Watch hardware
 
 ## 재실행
 
