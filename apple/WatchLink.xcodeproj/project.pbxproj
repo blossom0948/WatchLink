@@ -1,0 +1,67 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 60;
+ objects = {
+
+/* Begin PBXBuildFile section */
+  101000000000000000000001 = {isa = PBXBuildFile; fileRef = 102000000000000000000001; };
+  101000000000000000000002 = {isa = PBXBuildFile; fileRef = 102000000000000000000002; };
+  101000000000000000000003 = {isa = PBXBuildFile; fileRef = 102000000000000000000003; };
+  101000000000000000000004 = {isa = PBXBuildFile; fileRef = 102000000000000000000004; };
+  101000000000000000000005 = {isa = PBXBuildFile; fileRef = 102000000000000000000005; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+  102000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLinkWatchApp.swift; sourceTree = "<group>"; };
+  102000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLinkManager.swift; sourceTree = "<group>"; };
+  102000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthSync.swift; sourceTree = "<group>"; };
+  102000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
+  102000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurePairing.swift; sourceTree = "<group>"; };
+  102000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WatchLinkWatch.entitlements; sourceTree = "<group>"; };
+  102000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+  102000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchLinkWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+  103000000000000000000001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+  104000000000000000000001 = {isa = PBXGroup; children = (104000000000000000000002, 104000000000000000000003, 104000000000000000000004); sourceTree = "<group>"; };
+  104000000000000000000002 = {isa = PBXGroup; children = (102000000000000000000001, 102000000000000000000002, 102000000000000000000003, 102000000000000000000006, 102000000000000000000008); path = WatchLinkWatch; sourceTree = "<group>"; };
+  104000000000000000000003 = {isa = PBXGroup; children = (102000000000000000000004, 102000000000000000000005); path = WatchLinkShared; sourceTree = "<group>"; };
+  104000000000000000000004 = {isa = PBXGroup; children = (102000000000000000000007); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+  105000000000000000000001 = {isa = PBXNativeTarget; buildConfigurationList = 109000000000000000000002; buildPhases = (106000000000000000000001, 103000000000000000000001, 107000000000000000000001); buildRules = (); dependencies = (); name = WatchLinkWatch; productName = WatchLinkWatch; productReference = 102000000000000000000007; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+  108000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2730; TargetAttributes = {105000000000000000000001 = {CreatedOnToolsVersion = 27.3; }; }; }; buildConfigurationList = 109000000000000000000001; compatibilityVersion = "Xcode 15.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 104000000000000000000001; productRefGroup = 104000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (105000000000000000000001); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+  107000000000000000000001 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+  106000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (101000000000000000000001, 101000000000000000000002, 101000000000000000000003, 101000000000000000000004, 101000000000000000000005); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+  110000000000000000000001 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CODE_SIGN_STYLE = Automatic; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = watchos; SWIFT_VERSION = 5.0; }; name = Debug; };
+  110000000000000000000002 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CODE_SIGN_STYLE = Automatic; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; SDKROOT = watchos; SWIFT_VERSION = 5.0; }; name = Release; };
+  110000000000000000000003 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES; CODE_SIGN_ENTITLEMENTS = WatchLinkWatch/WatchLinkWatch.entitlements; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = WatchLinkWatch/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = WatchLink; INFOPLIST_KEY_NSHealthShareUsageDescription = "걸음 수와 심박수를 Galaxy에 동기화합니다."; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Galaxy WatchLink 앱에 연결합니다."; INFOPLIST_KEY_WKWatchOnly = YES; INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = dev.watchlink.watch; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; SWIFT_EMIT_LOC_STRINGS = YES; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 11.0; }; name = Debug; };
+  110000000000000000000004 = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES; CODE_SIGN_ENTITLEMENTS = WatchLinkWatch/WatchLinkWatch.entitlements; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = WatchLinkWatch/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = WatchLink; INFOPLIST_KEY_NSHealthShareUsageDescription = "걸음 수와 심박수를 Galaxy에 동기화합니다."; INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Galaxy WatchLink 앱에 연결합니다."; INFOPLIST_KEY_WKWatchOnly = YES; INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = dev.watchlink.watch; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "watchos watchsimulator"; SWIFT_EMIT_LOC_STRINGS = YES; TARGETED_DEVICE_FAMILY = 4; WATCHOS_DEPLOYMENT_TARGET = 11.0; }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+  109000000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (110000000000000000000001, 110000000000000000000002); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  109000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (110000000000000000000003, 110000000000000000000004); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+ };
+ rootObject = 108000000000000000000001;
+}

@@ -1,0 +1,143 @@
+# WatchLink
+
+Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watchOS 앱입니다. Galaxy 앱의 화면 구조는 iPhone 기본 Watch 앱의 **내 시계**, **페이스 갤러리**, **발견하기** 구성을 참고합니다. WatchLink의 실제 기능과 OS 권한은 Galaxy 앱의 **내 시계**, **기능**, **발견하기**에서 관리합니다. iPhone test peer는 워치 배송 전 BLE 프로토콜 검사용 개발 도구입니다.
+
+## 현재 상태
+
+| 항목 | 상태 |
+|---|---|
+| Android 앱 빌드와 단위 테스트 | 완료 |
+| watchOS 앱 컴파일 | 완료 |
+| iPhone test peer SwiftUI 빌드 | 완료 |
+| Python protocol/relay local harness | 완료 |
+| Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
+| 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 저장소 연결, 4개 단위 테스트 통과. Release APK 준비 중 |
+| Android 버전 | 0.2.0 · versionCode 2 |
+| 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
+| iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
+| iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
+| iPhone test peer | 개발용 앱 설치·실행 확인. Galaxy 제품 사용 흐름에는 포함하지 않음 |
+| iPhone peer와 실제 Galaxy BLE 연결 | 실기기 BLE/SAS/ping 검증 전 |
+| Android와 실제 Apple Watch BLE 연결 | 워치 미도착으로 확인 전 |
+| HealthKit 및 Samsung Health 화면 반영 | 실기기 확인 전 |
+| 실제 SIM 통화 제어 | 실기기 확인 전 |
+| Apple Watch 서명 및 설치 | 실제 Watch 연결 전 |
+
+## 들어 있는 기능
+
+- BLE 연결 상태, 마지막 통신 시간, 워치 배터리 표시
+- 직접 선택한 Android 앱의 알림 미러링
+- 원본 알림의 RemoteInput 답장과 Android 알림 미루기
+- 연결을 확인한 뒤 통화 수락, 거절, 종료 요청
+- HealthKit의 최근 24시간 걸음 수, 심박, 이동 거리, 활동 칼로리를 Health Connect에 복사
+- Health Connect의 오늘 걸음·거리·활동 칼로리 합계와 가장 최근 심박을 Galaxy 앱에서 조회
+- Android 미디어 세션의 재생, 일시정지, 이전 곡, 다음 곡 제어
+- 버튼을 눌렀을 때 Galaxy 알림 소리를 최대 5초 재생
+- 두 앱 사이의 ECDH 키 합의, 6자리 사용자 확인 코드, AES-GCM 암호화
+- Galaxy에서 워치 햅틱 찾기, WatchLink 앱 개인정보 설정 동기화, Android 연결 진단
+- GitHub Release 버전 확인과 APK SHA-256·앱 ID·서명 검증, Android PackageInstaller 설치 요청
+
+## 꼭 알아둘 점
+
+새 Apple Watch의 최초 활성화에는 Apple의 공식 iPhone 설정 절차가 필요합니다. WatchLink는 워치 자체를 처음 활성화하거나 Activation Lock을 처리하지 않습니다. 소유자 계정과 잠금이 정상인 상태에서 공식 설정을 마친 뒤 앱을 설치해야 합니다. [Apple Watch 공식 설정 안내](https://support.apple.com/ko-kr/109015)
+
+watchOS 앱은 독립 실행형으로 설정했지만 실제 설치는 Apple 개발 서명 또는 App Store 배포가 필요합니다. 현재 프로젝트에는 Apple 팀 서명 정보가 없습니다. Android APK는 디버그 서명으로 만들어졌으며 Play Store용 릴리스가 아닙니다.
+
+iPhone 13 mini에서 Apple 기본 Watch 앱을 직접 열었습니다. 실제 Apple Watch가 페어링되어 있지 않아 **내 시계**의 최초 페어링 안내만 확인할 수 있었고, **페이스 갤러리**와 **발견하기**는 열렸습니다. 별도로 설치한 WatchLink Test Peer는 개발용 BLE 보조 도구입니다. 제가 제품 앱으로 오해해 iPhone에 설치한 것은 잘못된 해석이었습니다. Galaxy 사용자가 이 peer를 사용할 필요는 없습니다.
+
+시계 앱은 백그라운드 BLE 연결 복원 모드를 포함합니다. Apple은 watchOS 백그라운드 Bluetooth 작업에 실행 횟수와 시간 제한을 둡니다. 앱을 화면에 열어 두는 상황과 하루 종일 알림이 오는 상황은 동작이 다를 수 있습니다. APNs 중계 서버는 포함하지 않았으므로 지속적인 백그라운드 전달을 보장하지 않습니다. [Apple Watch 백그라운드 작업 안내](https://developer.apple.com/documentation/watchkit/using-background-tasks)와 [Apple의 BLE 백그라운드 발표](https://developer.apple.com/videos/play/wwdc2022/10135/)를 참고하세요.
+
+워치 마이크와 스피커로 Galaxy SIM 통화를 전달하지 않습니다. 전화 탭은 Galaxy 통화의 수락, 거절, 종료를 요청합니다. Android가 실제 근처 워치를 Companion Device로 등록하고 전화 제어 권한을 부여해야 합니다. 기기 선택 화면에 Apple Watch가 보이지 않으면 통화 기능은 사용할 수 없습니다. BLE 알림과 음악 기능은 이 권한과 별도로 시험합니다.
+
+현재 Android가 제공하는 BLE API 확인과 실제 WatchLink peer 연결을 구분합니다. **건강** 화면의 기능 목록에는 각 기능의 상태와 근거 범위를 표시하고, **설정** 화면에는 개인정보, 권한, 마지막 통신, 배터리, 연결 키 관리가 있습니다. Companion Device 권한을 얻어도 실제 Watch가 Call control과 호환된다는 뜻은 아닙니다.
+
+Apple Watch Companion, AWACTIWOW, Cross, OpiConnect 등 비슷한 upstream 저장소를 확인했습니다. Apple Watch Companion 저장소의 기기 결과는 SE 2/Galaxy 실험 결과가 아니고 license metadata도 확인되지 않습니다. AWACTIWOW는 개인 비상업 라이선스입니다. Cross 두 저장소는 license 확인이 안 되었고, CrossWatch README는 notification 기능이 비활성이라고 명시합니다. OpiConnect는 PolyForm Shield를 사용합니다. 따라서 프로젝트 코드를 복사하지 않고, 참고 범위와 검증 차이를 [upstream 감사](docs/UPSTREAM_AUDIT.md)에 남겼습니다.
+
+Samsung Health가 Health Connect 기록을 읽어 표시하는지는 앱 권한 및 기기별 설정에 따라 달라집니다. 현재 상태 메시지는 Health Connect 저장 결과를 나타냅니다.
+
+## 바로 빌드하기
+
+### Android
+
+macOS에 Android Studio와 Android SDK가 설치되어 있어야 합니다.
+
+프로젝트 루트에서 `./scripts/test.sh`를 실행하면 Android APK를 포함한 전체 자동 검사가 실행됩니다. 이 스크립트는 Android Studio JBR 경로를 확인해 Gradle을 실행합니다. Android Studio에서 `android/`를 열어 Build/Run을 눌러도 됩니다.
+
+APK는 `android/app/build/outputs/apk/debug/app-debug.apk`에 생성됩니다. USB 디버깅을 켠 Galaxy에 설치하려면 다음을 실행합니다.
+
+ADB를 직접 사용할 경우 `./scripts/doctor.sh`가 출력하는 Android SDK 경로 아래 `platform-tools/adb install -r <APK 경로>`를 실행합니다. 기본 셸에서 `adb` 또는 Java를 찾지 못하면 전체 검사 스크립트에서 APK를 먼저 만들고 Android Studio 설치 경로를 확인하세요.
+
+ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있습니다. Android가 요청할 때 해당 파일 관리자에 앱 설치 권한을 허용해야 합니다.
+
+### 앱 안에서 업데이트하기
+
+Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
+
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 첫 공개 Release에 현재 APK를 올리면 앱에서 최신 버전을 조회합니다. 이후 안정 Release에 `WatchLink-android.apk` 파일과 `v0.2.1` 같은 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+
+### watchOS
+
+```sh
+cd apple
+xcodebuild -project WatchLink.xcodeproj \
+  -scheme WatchLinkWatch \
+  -configuration Debug \
+  -destination 'generic/platform=watchOS Simulator' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+이 명령은 Apple 서명 없이 컴파일만 합니다. 실제 워치에 설치할 때는 Xcode 프로젝트의 `PRODUCT_BUNDLE_IDENTIFIER`를 본인에게 고유한 값으로 바꾸고 Signing & Capabilities에서 Apple 개발 팀을 선택해야 합니다. Xcode에서 페어링된 워치를 대상으로 실행해 설치하고, 해당 워치에서 WatchLink를 엽니다.
+
+현재 개발 Mac에는 watchOS Simulator 런타임이 없습니다. 따라서 워치 화면과 실기기 CoreBluetooth 동작은 아직 실행 검증되지 않았습니다.
+
+### 워치 도착 전 iPhone BLE peer
+
+`apple/WatchLinkTestPeer.xcodeproj`는 워치 도착 전 Galaxy BLE 서버를 확인하는 선택 개발 도구입니다. Galaxy 제품을 설치하거나 평소 사용하는 데 필요하지 않습니다. Android 화면의 새 탭 구조는 컴파일과 단위 테스트를 통과했습니다. 현재 에뮬레이터는 System UI ANR로 렌더 확인이 보류되어 있습니다.
+
+1. Galaxy에 APK를 설치하고 WatchLink 앱에서 **워치 연결 시작**을 누릅니다.
+2. iPhone에서 `WatchLinkTestPeer`를 실행하고 **Galaxy 검색**을 누릅니다.
+3. 두 앱이 같은 6자리 SAS를 표시하면 각 화면에서 별도로 승인합니다.
+4. **암호화 ping 보내기**를 누르고 iPhone 진단 기록에서 Android ACK를 확인합니다.
+5. 알림을 확인하려면 Galaxy에서 알림 접근을 허용하고 테스트할 앱 하나만 선택합니다.
+
+이 peer는 `battery`, 통화, 건강 데이터를 위조해 보내지 않습니다. 실제 Galaxy app-level BLE와 암호화 ping/ACK만 확인합니다. SE 2 연결, Apple 초기 설정, watchOS background behavior를 증명하지 않습니다.
+
+## 첫 연결 순서
+
+1. Apple 공식 절차로 워치를 활성화하고 iPhone에 페어링합니다.
+2. 위의 Xcode 안내에 따라 WatchLink를 워치에 설치합니다.
+3. Galaxy에 Android APK를 설치하고 WatchLink를 엽니다.
+4. **내 시계**에서 BLE 권한을 허용하고 **워치 연결 시작**을 누릅니다.
+5. 워치에서 WatchLink를 열어 Galaxy를 검색하게 둡니다.
+6. 양쪽에 나타난 6자리 코드가 같은지 눈으로 확인하고 두 기기에서 승인합니다.
+7. **내 시계**에서 **알림** 설정을 열고 알림 접근과 전달할 앱을 선택합니다.
+8. 건강 기록을 사용할 때는 **내 시계 → 건강**에서 Health Connect 항목별 권한을 설정합니다. 워치의 **건강 동기화** 화면에서도 HealthKit 읽기 권한을 허용하고 **지난 24시간 동기화**를 누릅니다.
+9. 전화 제어가 필요하면 **내 시계 → 전화**에서 권한과 동반 기기 지원 상태를 확인합니다.
+
+연결 정보를 지우면 삭제는 누른 기기에만 적용됩니다. 양쪽 모두에서 정보를 삭제하면 다음 연결에서 양쪽 확인을 다시 해야 합니다.
+
+## 검증 스크립트
+
+```sh
+./scripts/doctor.sh
+./scripts/test.sh
+```
+
+`test.sh`는 Android 빌드/단위 테스트, watchOS 및 iOS Simulator compile, Swift와 Kotlin이 공유하는 pairing vector, Python message/fragment/dedup/TTL/local relay tests를 실행합니다. iOS Simulator와 local relay는 실제 BLE radio/APNs를 시험하지 않습니다.
+
+로컬 relay stub만 확인하려면 프로젝트 루트 기준으로 `python3 -m relay.server`를 실행합니다. stub은 `127.0.0.1:8765`에만 바인딩되고 메모리에 암호문 fixture만 보관합니다. APNs를 보내지 않으며 Android/iPhone 앱에서 사용하는 production relay도 아닙니다. TLS나 인증을 포함하지 않아 외부 네트워크에 공개하면 안 됩니다.
+
+## 문서
+
+- [현재 구현 범위와 미검증 사항](docs/STATE.md)
+- [설치 및 워치 도착 후 점검 순서](docs/SETUP.md)
+- [환경 기록](docs/ENVIRONMENT.md), [참고 프로젝트 감사](docs/UPSTREAM_AUDIT.md)
+- [기능별 근거](docs/CAPABILITIES.md), [테스트 매트릭스](docs/TEST_MATRIX.md)
+- [iPhone 없는 설정 연구](docs/IPHONE_FREE_RESEARCH.md), [Telephony 연구](docs/TELEPHONY_LAB.md)
+- [건강 데이터 mapping](docs/HEALTH_MAPPING.md), [다음 단계](docs/NEXT_STEPS.md)
+- [보안과 개인정보 처리](docs/SECURITY.md)
+- [EchoPods 방향을 참고해 독립적으로 구현한 WatchLink 디자인 시스템](docs/DESIGN.md)
+- [Android 앱 업데이트 배포 형식과 서명 제한](docs/APP_UPDATES.md)
+- [빌드 및 자동 검증 기록](docs/TEST_RESULTS.md)
+- [와이어 프로토콜](docs/PROTOCOL.md)
+

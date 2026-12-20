@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000008",
+  "type": "battery",
+  "timestamp": 1700000000000,
+  "ttlMs": 300000,
+  "payload": {
+    "level": 84,
+    "charging": false,
+    "source": "SIMULATED"
+  }
+}

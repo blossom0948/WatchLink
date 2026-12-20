@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000009",
+  "type": "call_command",
+  "timestamp": 1700000000000,
+  "ttlMs": 10000,
+  "payload": {
+    "callId": "synthetic-call-1",
+    "action": "reject",
+    "idempotencyKey": "fixture-call-1"
+  }
+}

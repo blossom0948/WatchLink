@@ -1,0 +1,13 @@
+.DS_Store
+.gradle/
+**/build/
+**/.idea/
+**/DerivedData/
+*.xcuserstate
+*.xcuserdata/
+local.properties
+*.keystore
+*.p8
+.env
+/work/
+

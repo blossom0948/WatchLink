@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000001",
+  "type": "hello",
+  "timestamp": 1700000000000,
+  "payload": {
+    "publicKey": "BAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "nonce": "BQUFBQUFBQUFBQUFBQUFBQ=="
+  }
+}

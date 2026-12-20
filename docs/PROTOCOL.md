@@ -1,0 +1,64 @@
+# WatchLink 프로토콜 v1
+
+## BLE 역할
+
+- Galaxy 앱은 BLE Peripheral와 GATT Server입니다.
+- Watch 앱은 BLE Central입니다.
+- 공용 서비스 UUID `8b376f92-38d0-4ff8-99eb-6f6b7e604a51`
+- Watch에서 Galaxy로 쓰기 UUID `78e620f6-b202-4a90-b79b-9f7e40fa8cb0`
+- Galaxy에서 Watch로 indication UUID `a79ad52a-bec8-4e45-b36b-030c9df37a80`
+
+## 메시지 바깥 형식
+
+UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `timestamp`, object `payload`가 있습니다. `ttlMs`는 선택 값이며 기본 수명은 5분입니다. 미래 시각은 현재 시간보다 최대 60초까지만 허용합니다.
+
+현재 v1 형식의 JSON Schema는 `protocol/schema/watchlink-v1.schema.json`에 있습니다. Synthetic message fixtures는 `protocol/fixtures/v1/`에 두며 `./scripts/test.sh`에서 검증합니다. 이 schema는 payload 안의 각 type 필드 의미와 암호 인증을 완전히 검증하지 않습니다.
+
+## Fragment
+
+각 GATT 패킷은 8-byte big-endian header와 1개 이상의 body byte로 구성됩니다.
+
+| 바이트 | 의미 |
+|---:|---|
+| 0–3 | unsigned 32-bit 메시지 ID |
+| 4–5 | unsigned 16-bit fragment index, 0부터 시작 |
+| 6–7 | unsigned 16-bit fragment count |
+| 8– | body |
+
+메시지 최대 크기는 8192 byte, 동시 재조립 상태는 기기마다 8개, 오래된 조각 수명은 15초입니다. 순서가 바뀐 조각과 내용이 같은 중복 조각을 허용합니다. 내용이 다른 중복 조각은 거부합니다.
+
+## 최초 링크
+
+1. 양쪽이 P-256 공개키와 16-byte random nonce를 `hello`로 교환합니다.
+2. P-256 ECDH shared secret을 얻습니다.
+3. 정렬된 공개키 및 nonce와 `WatchLink-v1` 문자열로 SHA-256 salt를 만듭니다.
+4. HKDF-SHA256으로 32-byte traffic key와 6자리 SAS를 도출합니다.
+5. SAS가 같은지 사용자가 각 기기에서 승인합니다.
+6. 승인 후 `secure` envelope에서 AES-256-GCM을 사용합니다.
+
+## secure envelope
+
+`payload`에는 Base64 nonce와 ciphertext가 있습니다. GCM tag는 ciphertext의 마지막 16 byte입니다. AAD는 UTF-8 `WatchLink-v1`입니다. 메시지 ID 중복 여부와 timestamp 수명을 복호화 후 검사합니다.
+
+현재 중복 ID set은 프로세스 메모리에 한정됩니다. 앱 재시작 이후의 durable idempotency와 BLE에서 추후 relay로 넘어가는 delivery coordinator는 아직 Android app에 통합되지 않았습니다. Python harness에서 테스트한 cross-path state를 production 기능으로 부르지 않습니다.
+
+## 주요 메시지 유형
+
+- `notification`, `notification_remove`, `reply`, `snooze`
+- `call_state`, `call_command`
+- `health`, `battery`
+- `music_command`, `find_phone`, `find_watch`
+- `ping`, `ack`, `result`
+
+`health.payload.kind`는 `steps`, `heartRate`, `distance`, `activeCalories` 중 하나입니다. 각 샘플에는 원본 UUID, 시각, 숫자 값과 가능한 device 정보를 담습니다. `settings_patch`는 WatchLink 앱의 `hideNotificationContent` 값과 revision을 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달하며 워치에서 오프라인 중 변경한 값은 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
+
+`find_phone`은 Galaxy의 알림음 재생 요청이고 `find_watch`는 워치 앱의 notification haptic 요청입니다. 양쪽 모두 API 호출 요청 결과를 표시합니다. 실제 소리·햅틱이 사용자에게 전달됐는지는 기기 설정과 실기기 상태에 따라 별도 확인이 필요합니다.
+
+v1 schema는 알려진 메시지 type을 열거하고 Android/Swift/Python validator는 알 수 없는 type을 거부합니다. 공통 fixtures는 envelope validation을 확인합니다. payload 내부의 Health Connect 저장 결과와 설정의 실기기 반영은 별도의 권한 및 기기 검증이 필요합니다.
+
+## 교차 플랫폼 벡터
+
+고정 테스트 입력의 traffic key는 `cb7dde7fa15c24c561f7a7b5d9afd15ddc6220ea8b48cac3b2e029c7d7880a56`이고 SAS는 `548913`입니다. 양쪽 구현 테스트에서 결과가 일치해야 합니다.
+
+Cross Android/WatchOS가 설명하는 `schema_version` v2와 JSON chunk framing은 WatchLink v1과 다른 protocol입니다. 프로젝트 간 direct wire compatibility를 주장하지 않습니다.
+

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000006",
+  "type": "health",
+  "timestamp": 1700000000000,
+  "ttlMs": 600000,
+  "payload": {
+    "kind": "steps",
+    "sourceId": "synthetic-health-fixture-1",
+    "startMs": 1699999900000,
+    "endMs": 1700000000000,
+    "value": 42,
+    "unit": "count",
+    "source": "SIMULATED"
+  }
+}

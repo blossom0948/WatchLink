@@ -1,0 +1,86 @@
+package dev.watchlink.app
+
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.RemoteInput
+import android.content.Intent
+import android.os.Bundle
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.json.JSONObject
+
+class NotificationBridge : NotificationListenerService() {
+    companion object { @Volatile var active: NotificationBridge? = null }
+    private val excluded = listOf("bank", "wallet", "auth", "otp", "pay", "security")
+
+    override fun onListenerConnected() {
+        active = this
+        syncActive()
+    }
+    override fun onListenerDisconnected() { active = null }
+    override fun onDestroy() { active = null; super.onDestroy() }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) { process(sbn) }
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        LinkRuntime.send("notification_remove", JSONObject().put("key", sbn.key))
+    }
+
+    fun syncActive() {
+        runCatching { activeNotifications?.sortedByDescending { it.postTime }?.take(40)?.forEach(::process) }
+    }
+
+    private fun process(sbn: StatusBarNotification) {
+        if (excluded.any { sbn.packageName.contains(it, true) }) return
+        LinkRuntime.observedPackages.value = LinkRuntime.observedPackages.value + sbn.packageName
+        val prefs = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
+        val allowed = prefs.getStringSet("allowed_packages", emptySet()).orEmpty()
+        if (sbn.packageName !in allowed) return
+        if (sbn.isOngoing || sbn.notification.category == Notification.CATEGORY_SERVICE) return
+        val extras = sbn.notification.extras
+        val hideContent = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
+            .getBoolean("hide_notification_content", false)
+        val title = if (hideContent) "알림 내용 가림" else
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(120)
+        val body = if (hideContent) "" else extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (title.isBlank() && body.isBlank()) return
+        val actions = sbn.notification.actions.orEmpty()
+        val canReply = actions.any { it.remoteInputs?.isNotEmpty() == true }
+        LinkRuntime.send("notification", JSONObject()
+            .put("key", sbn.key)
+            .put("package", sbn.packageName)
+            .put("title", title)
+            .put("body", body.take(1000))
+            .put("postedAt", sbn.postTime)
+            .put("canReply", canReply))
+    }
+
+    fun reply(key: String, text: String): String {
+        if (key.isBlank() || text.isBlank() || text.length > 1000) return "답장 내용 오류"
+        val sbn = activeNotifications?.firstOrNull { it.key == key } ?: return "원본 알림 만료"
+        val allowed = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
+            .getStringSet("allowed_packages", emptySet()).orEmpty()
+        if (sbn.packageName !in allowed) return "앱 허용 필요"
+        val action = sbn.notification.actions.orEmpty().firstOrNull { it.remoteInputs?.isNotEmpty() == true }
+            ?: return "원본 앱 답장 미지원"
+        if (action.isAuthenticationRequired && (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked)
+            return "Galaxy 잠금 해제 필요"
+        val remoteInputs = action.remoteInputs ?: return "답장 입력 없음"
+        val fillIn = Intent()
+        val results = Bundle()
+        remoteInputs.forEach { results.putCharSequence(it.resultKey, text) }
+        RemoteInput.addResultsToIntent(remoteInputs, fillIn, results)
+        return try {
+            action.actionIntent.send(this, 0, fillIn)
+            "원본 앱에 전송 요청됨"
+        } catch (_: PendingIntent.CanceledException) { "원본 알림 동작 만료" }
+    }
+
+    fun snooze(key: String, durationMs: Long): String {
+        if (durationMs !in 60_000..86_400_000 || activeNotifications?.none { it.key == key } != false)
+            return "알림 또는 시간 오류"
+        snoozeNotification(key, durationMs)
+        return "알림 미루기 요청됨"
+    }
+}

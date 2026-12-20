@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000004",
+  "type": "notification",
+  "timestamp": 1700000000000,
+  "ttlMs": 300000,
+  "payload": {
+    "key": "fixture-notification-1",
+    "package": "fixture.example",
+    "title": "Protocol fixture",
+    "body": "Synthetic test data only",
+    "postedAt": 1700000000000,
+    "canReply": false
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000017",
+  "type": "snooze",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "key": "fixture-notification-1",
+    "durationMs": 600000
+  }
+}

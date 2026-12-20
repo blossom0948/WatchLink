@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000007",
+  "type": "call_state",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "callId": "synthetic-call-1",
+    "state": "RINGING",
+    "name": "SIMULATED",
+    "maskedNumber": "••••0000",
+    "audio": "Galaxy에서 통화"
+  }
+}

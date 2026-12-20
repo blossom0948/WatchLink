@@ -1,0 +1,58 @@
+# 구현 상태
+
+2026-12-20 기준으로 정리했습니다. `확인됨`은 현재 Mac에서 실행한 빌드나 테스트 결과입니다. `미검증` 기능은 소스가 컴파일되더라도 실제 장치에서 성공했다고 판단하지 않습니다.
+
+## 기능 상태
+
+| 기능 | 구현 | 확인 수준 |
+|---|---:|---|
+| 앱 BLE 서비스 검색, GATT 연결, indication 수신 | 예 | Android 광고 서비스와 양쪽 코드 빌드 확인. 워치 연결 미검증 |
+| iPhone CoreBluetooth 테스트 피어 | 예 | iPhone 13 mini 실기기에 Personal Team 서명으로 설치·실행, 내 시계/알림/진단 탭과 화면 켜짐 설정 확인. Galaxy radio test 미실행 |
+| 최대 8 KiB 메시지 프레이밍, 만료, 중복 억제 | 예 | Kotlin 테스트와 Swift 연동 벡터 통과 |
+| 6자리 연결 확인과 암호화 | 예 | Kotlin 및 Swift 도출 키 벡터 일치. 기기 키 저장소 동작은 미검증 |
+| 워치 배터리 수신 | 예 | 워치 하드웨어 미검증 |
+| 양방향 기기 찾기 | 예 | Galaxy는 워치 햅틱 요청, 워치는 Galaxy 알림음 요청. OEM·실제 워치 결과 미검증 |
+| 선택 앱 알림과 삭제 전달 | 예 | 에뮬레이터 화면 실행. Android 실알림 미검증 |
+| RemoteInput 답장, 알림 미루기 | 예 | 코드 빌드 확인. 원본 앱별 동작 미검증 |
+| Android 통화 상태와 버튼 요청 | 예 | Companion 등록과 실제 SIM 통화 미검증 |
+| HealthKit 걸음·심박·거리·활동 칼로리 읽기와 Health Connect 쓰기 | 예 | 양 앱 컴파일. HealthKit 및 Samsung Health 미검증 |
+| Health Connect 오늘 걸음·심박·거리·활동 칼로리 읽기 | 예 | 권한별 조회 코드 빌드. provider 데이터는 미검증 |
+| 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
+| Apple Watch 앱 참고 Android 화면 | 예 | 내 시계·기능·발견하기 탐색과 기능 카드 구현, 빌드/단위 테스트 통과. 새 화면 에뮬레이터 렌더는 System UI ANR로 보류 |
+| Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
+| 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
+| APNs 중계, 원격 서버 | 아니요 | 테스트용 loopback in-memory relay stub만 있음. APNs/FCM은 없음 |
+| BLE/relay 전달 전환과 중복 억제 | 일부 | fake transport와 TTL/ACK 로컬 실험기만 있음. 앱 통합은 없음 |
+| iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |
+| 워치 카메라 촬영, 캘린더, 날씨, 연락처 | 아니요 | 별도 UI와 권한 흐름이 필요함 |
+| 통화 음성의 워치 마이크·스피커 라우팅 | 아니요 | 버튼 제어와 음성 전달은 별개 기능 |
+
+## 백그라운드 BLE
+
+watchOS 앱에는 `UIBackgroundModes`의 `bluetooth-central`과 CoreBluetooth 상태 복원 식별자를 설정했습니다. 이는 OS가 백그라운드 BLE 처리를 허용하도록 구성한 상태입니다. 장시간 전달률, 앱 종료 후 복원, 워치와 Galaxy의 절전 동작은 실제 워치와 Galaxy에서 측정해야 합니다.
+
+Android는 `connectedDevice` 타입의 foreground service를 표시합니다. 사용자가 시스템 설정에서 앱을 강제 종료하거나 Bluetooth를 끄거나 Samsung 절전 정책이 실행되면 연결이 중단될 수 있습니다.
+
+## 알려진 제약
+
+- 신규 워치의 공식 설정은 Apple iPhone을 요구합니다.
+- 워치와 Android의 실제 기기 연결은 아직 단 한 번도 실행되지 않았습니다.
+- 새 iPhone test peer는 실제 Galaxy peripheral과 WatchLink app protocol을 확인하기 위한 선택 개발 도구입니다. Galaxy 제품 사용에는 필요하지 않습니다. iPhone 13 mini의 기본 Apple Watch 앱은 직접 확인했지만 워치가 페어링되지 않아 최초 설정 화면만 볼 수 있었습니다.
+- `relay/server.py`는 loopback 전용 in-memory test stub입니다. APNs/FCM, TLS, authentication, Android/iPhone production integration이 없습니다.
+- `simulator/transport_lab.py`는 deterministic fake time과 packet model을 쓰는 unit harness입니다. RF, Android process lifecycle, watchOS scheduling을 재현하지 않습니다.
+- 공개 저장소 조사와 license 상태는 `docs/UPSTREAM_AUDIT.md`에 기록했습니다. upstream 코드는 복사하지 않았습니다.
+- HealthKit은 마지막 24시간에서 종류별 최대 100개 샘플만 읽습니다. 사용자가 버튼을 눌러 동기화합니다.
+- Health Connect 대시보드는 오늘 걸음·거리·활동 칼로리 집계와 오늘 중 최신 심박을 표시합니다. HealthKit 전송 원본과 같은 지표 경로가 아닙니다.
+- HealthKit HRV SDNN, 수면, 운동 세션은 현재 전달하지 않습니다. Health Connect RMSSD와 HealthKit SDNN은 같은 지표로 취급하지 않습니다.
+- 앱을 다시 연결했을 때 기존 알림은 최신 40개까지만 다시 보냅니다.
+- 쓰기 권한을 허용해도 Samsung Health 화면에 표시되는 것은 별도 확인이 필요합니다.
+- 통화 제어는 Companion Device 등록과 Android 권한에 따라 사용할 수 없을 수 있습니다.
+- Galaxy 통화 음성은 Galaxy의 현재 오디오 출력으로 유지합니다.
+- 알림은 기본적으로 한 앱도 허용하지 않습니다. 사용자가 선택한 앱만 전달합니다.
+- 은행, 월렛, 인증, OTP, 결제, 보안 문자열이 패키지명에 포함된 앱은 목록에서도 제외합니다.
+- 음악 제어는 활성 미디어 세션과 해당 앱의 지원 여부에 따라 결과가 다릅니다.
+- 기기 찾기는 Galaxy의 알림 소리 재생 요청입니다. 무음 모드, 방해 금지, 볼륨, 제조사 설정의 결과를 강제로 덮어쓰지 않습니다.
+- Galaxy에서 워치 찾기는 watchOS 앱이 notification 햅틱을 요청합니다. 실제 햅틱 전달, 손목 착용, 무음 상태는 워치에서 확인해야 합니다.
+- 로그 수집 서버나 외부 데이터 API는 없습니다.
+- 앱 업데이트 저장소는 공개 `blossom0948/WatchLink`입니다. 후속 Release APK는 현재 설치본과 같은 signing certificate를 써야 하며, Android 설치 확인도 사용자가 승인해야 합니다.
+

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://watchlink.invalid/protocol/watchlink-v1.schema.json",
+  "title": "WatchLink JSON envelope v1",
+  "description": "Current app protocol. Transport chunks and cryptographic verification are specified in docs/PROTOCOL.md.",
+  "type": "object",
+  "required": ["version", "id", "type", "timestamp", "payload"],
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "type": {
+      "type": "string",
+      "enum": [
+        "hello", "secure", "ping", "ack", "result", "error",
+        "notification", "notification_remove", "reply", "snooze",
+        "call_state", "call_command", "unpair", "health", "battery",
+        "music_command", "find_phone", "find_watch", "settings_patch", "settings_result"
+      ]
+    },
+    "timestamp": { "type": "integer", "minimum": 1 },
+    "ttlMs": { "type": "integer", "minimum": 1, "maximum": 604800000 },
+    "payload": { "type": "object" }
+  },
+  "additionalProperties": true
+}

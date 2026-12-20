@@ -1,0 +1,84 @@
+# 빌드 기록
+
+## 2026-12-21 · 00:11 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| 공개 GitHub 저장소 생성 | PASS | `blossom0948/WatchLink`, HTTPS remote 연결 |
+| 앱 업데이트 저장소 주소 | PASS | Release client에 owner/repository 설정 |
+| `./scripts/test.sh` | PASS · exit 0 | Android 12 Kotlin tests, watchOS/iOS generic builds, Swift 18 fixtures, Python 11 tests |
+| 첫 Release APK 게시 | PENDING | v0.2.0 APK를 main push 뒤 업로드 예정 |
+
+## 2026-12-20 · 23:45 KST
+
+## 2026-12-20 · 23:45 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android 12 Kotlin tests, watchOS/iOS generic builds, Swift 18 fixtures, Python 11 tests |
+| 앱 업데이트 코드 | PASS | GitHub Release check, APK download progress, digest/package/version/signature checks, PackageInstaller session compile |
+| updater GitHub release integration | PENDING | owner/repository 미설정, public Release 없음 |
+| Galaxy update installer | NOT_RUN | 현재 Android 기기가 ADB에 연결되어 있지 않음 |
+
+Android versionName을 `0.2.0`, versionCode를 `2`로 올렸습니다. 앱은 실행 시 12시간 간격으로 GitHub 최신 정식 Release를 확인하고, 설정에서 수동 확인도 지원합니다. APK는 동일 서명 인증서인지 검사한 뒤 PackageInstaller로 넘깁니다. Android 시스템 설치 승인은 필요합니다. 현재 공개 저장소가 연결되지 않아 원격 기능은 아직 활성화할 수 없습니다.
+
+이번 APK의 Settings 화면에는 버전, 확인 상태, 다운로드 진행률과 설치 동작을 묶은 업데이트 카드를 넣었습니다. 자동 검사와 서명 검사 단위 테스트는 통과했으며 Galaxy 화면은 여전히 실기기 미검증입니다.
+
+## 2026-12-20 · 23:18 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | 3개 Galaxy 탭 구조, Android APK + 8 Kotlin tests, watchOS/iOS generic builds, Swift 18 fixtures, Python 11 tests |
+| iPhone 13 mini 기본 Watch 앱 관찰 | PASS | 내 시계 최초 페어링, 페이스 갤러리, 발견하기 확인. 연결된 Apple Watch가 없어 실제 설정 목록은 NOT_AVAILABLE |
+| Android AVD 새 화면 캡처 | BLOCKED | medium_phone에서 Android System UI 및 Google 서비스 ANR |
+
+Galaxy 앱에는 **내 시계·기능·발견하기** 세 탭을 두었습니다. Apple Watch 페이스를 Galaxy에서 설정할 수 있다고 오해시키지 않도록 기능 카드에는 WatchLink가 실제 제공하는 연결 기능을 넣었습니다. Android Compose 탭은 반투명 그라데이션과 테두리로 유리 느낌을 구성하며 SwiftUI의 native Liquid Glass API와 구분합니다.
+
+## 2026-12-20 · 23:01 KST
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android APK + 8 Kotlin tests, watchOS/iOS generic builds, Swift smoke over 18 shared fixtures, Python 11 tests |
+| iPhone 13 mini peer install/launch | PASS | Personal Team signing, certificate trust, USB/Xcode physical-device launch |
+| iPhone 13 mini UI inspection | PASS | 내 시계·알림·진단, 화면 켜짐 유지 스위치, native SwiftUI glass treatment |
+| iPhone 13 mini ↔ physical Galaxy | NOT_RUN | Galaxy peripheral은 연결하지 않음. 실제 BLE/SAS/ping/ACK는 미검증 |
+| physical SE 2 ↔ Galaxy | NOT_RUN | 워치 미도착 |
+| Samsung Health UI ingestion | NOT_RUN | Health Connect 기록과 Samsung Health 표시는 실기기 확인 필요 |
+
+이 캡처는 Galaxy 제품 앱이 아니라 워치 배송 전 BLE 검사용 iPhone 개발 피어입니다. [개발 피어 캡처](../WatchLink-testpeer-iphone13mini-preview.png) 이 Android 홈 캡처는 3탭 수정 전 화면이라 현재 디자인 미리보기로 사용하지 않습니다. [이전 Android 홈 캡처](../WatchLink-home-preview-before-3tabs.png)
+
+## 2026-12-20 · 22:06 KST
+
+환경과 upstream 기록은 [ENVIRONMENT.md](ENVIRONMENT.md)와 [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md)에 있습니다.
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android APK + 8 Kotlin tests, watchOS generic build, iOS peer device build, Swift smoke over 18 shared fixtures, Python 11 tests |
+| Android emulator install/launch | PASS | 최신 APK 설치, 홈·건강·설정 화면 표시, `AndroidRuntime:E` 없음 |
+| Android light/dark UI inspection | PASS | 둥근 그룹 카드와 5개 탭 translucent capsule. UI 실행만 확인 |
+| physical iPhone ↔ Galaxy | NOT_RUN | 사용자 개발 팀 서명과 실제 기기 실행 필요 |
+| physical SE 2 ↔ Galaxy | NOT_RUN | 워치 미도착 |
+| Samsung Health UI ingestion | NOT_RUN | Health Connect write/read만 코드 구현. 실제 Samsung Health 표시 확인 필요 |
+| APNs deployment | NOT_RUN | entitlement/server credentials 없음 |
+| USB dongle/native watch setup | NOT_RUN | USB 장치 연결 없음. 앱에는 읽기 전용 USB Host inventory만 있음 |
+
+## 이번 구현에서 추가한 항목
+
+- HealthKit과 Health Connect에 걸음, 심박, 이동 거리, 활동 칼로리 권한과 레코드 mapping을 추가했습니다.
+- Health Connect 오늘 대시보드에서 걸음·거리·활동 칼로리 aggregate와 최근 심박을 읽도록 했습니다.
+- Galaxy 홈에서 Watch notification haptic을 요청하는 `find_watch` 메시지를 추가하고 공통 fixture를 18개로 확장했습니다.
+- 알림 내용 가리기 설정을 별도 설정 화면에 정리하고 워치 설정 ACK 상태를 표시합니다.
+- Android tab bar, grouped surfaces, light/dark tokens와 SwiftUI 네이티브 화면의 UI 방향을 `DESIGN.md`에 문서화했습니다.
+- watchOS 26 이상에서는 pairing/battery control에 네이티브 SwiftUI `glassEffect`를 적용하고 watchOS 11~25에서는 시스템 버튼으로 fallback하는 조건부 modifier를 빌드 확인했습니다.
+- 워치 번호 입력 요청은 Galaxy 알림에서 전화 앱 dial 화면으로 이어지며, 자동 발신 없이 사용자가 확인하도록 유지했습니다.
+- WatchLink 설정은 Galaxy 값을 새 연결의 초기 snapshot으로 전달하고 워치의 오프라인 변경은 다음 연결에서 ACK까지 동기화합니다.
+- HealthKit sample의 start/end timezone offset을 Health Connect record에 보존했습니다.
+
+## 검사 중 수정한 점
+
+- 첫 전체 검사에서 `find_watch`를 Python validator 목록에 추가하지 않아 fixture 검사가 실패했습니다. validator를 맞춘 뒤 전체 검사를 다시 실행해 통과했습니다.
+- Android, Swift, Python v1 envelope validation을 맞추고 18개 shared fixture를 세 구현에서 검사합니다.
+- Gradle은 Gradle 10에서 정리 대상인 deprecated 기능 경고를 표시하지만 현재 Gradle 9.7.1 빌드는 통과했습니다.
+- Xcode generic destination에 OS 버전 메타데이터가 없다는 경고가 있었지만 watchOS와 iOS peer 타깃은 빌드됐습니다.
+
+세부 결과와 검증 범위는 [TEST_RESULTS.md](TEST_RESULTS.md)에 기록했습니다.

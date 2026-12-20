@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000015",
+  "type": "settings_patch",
+  "timestamp": 1700000000000,
+  "ttlMs": 300000,
+  "payload": {
+    "revision": 4,
+    "values": {
+      "replySuggestions": true,
+      "privacyMode": "hide_body"
+    }
+  }
+}

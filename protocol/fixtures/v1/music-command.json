@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000011",
+  "type": "music_command",
+  "timestamp": 1700000000000,
+  "ttlMs": 10000,
+  "payload": {
+    "action": "pause"
+  }
+}

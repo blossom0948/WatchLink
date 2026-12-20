@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "10000000-0000-4000-8000-000000000019",
+  "type": "find_watch",
+  "timestamp": 1700000000000,
+  "ttlMs": 10000,
+  "payload": {
+    "requestId": "fixture-find-watch-1"
+  }
+}

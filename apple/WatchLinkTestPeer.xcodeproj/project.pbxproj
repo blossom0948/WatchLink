@@ -1,0 +1,34 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 60;
+ objects = {
+  201000000000000000000001 = {isa = PBXBuildFile; fileRef = 202000000000000000000001; };
+  201000000000000000000002 = {isa = PBXBuildFile; fileRef = 202000000000000000000002; };
+  201000000000000000000003 = {isa = PBXBuildFile; fileRef = 202000000000000000000003; };
+  201000000000000000000004 = {isa = PBXBuildFile; fileRef = 202000000000000000000004; };
+  202000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePeerApp.swift; sourceTree = "<group>"; };
+  202000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePeerManager.swift; sourceTree = "<group>"; };
+  202000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
+  202000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurePairing.swift; sourceTree = "<group>"; };
+  202000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+  202000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchLinkTestPeer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  203000000000000000000001 = {isa = PBXGroup; children = (203000000000000000000002, 203000000000000000000003, 203000000000000000000004); sourceTree = "<group>"; };
+  203000000000000000000002 = {isa = PBXGroup; children = (202000000000000000000001, 202000000000000000000002, 202000000000000000000005); path = WatchLinkTestPeer; sourceTree = "<group>"; };
+  203000000000000000000003 = {isa = PBXGroup; children = (202000000000000000000003, 202000000000000000000004); path = WatchLinkShared; sourceTree = "<group>"; };
+  203000000000000000000004 = {isa = PBXGroup; children = (202000000000000000000006); name = Products; sourceTree = "<group>"; };
+  204000000000000000000001 = {isa = PBXNativeTarget; buildConfigurationList = 205000000000000000000002; buildPhases = (206000000000000000000001, 207000000000000000000001, 208000000000000000000001); buildRules = (); dependencies = (); name = WatchLinkTestPeer; productName = WatchLinkTestPeer; productReference = 202000000000000000000006; productType = "com.apple.product-type.application"; };
+  205000000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (209000000000000000000001, 209000000000000000000002); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  205000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (209000000000000000000003, 209000000000000000000004); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  206000000000000000000001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (201000000000000000000001, 201000000000000000000002, 201000000000000000000003, 201000000000000000000004); runOnlyForDeploymentPostprocessing = 0; };
+  207000000000000000000001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  208000000000000000000001 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  210000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2730; TargetAttributes = {204000000000000000000001 = {CreatedOnToolsVersion = 27.3; }; }; }; buildConfigurationList = 205000000000000000000001; compatibilityVersion = "Xcode 15.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 203000000000000000000001; productRefGroup = 203000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (204000000000000000000001); };
+  209000000000000000000001 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
+  209000000000000000000002 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release; };
+  209000000000000000000003 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = WatchLinkTestPeer/Info.plist; CURRENT_PROJECT_VERSION = 2; MARKETING_VERSION = 0.2.0; PRODUCT_BUNDLE_IDENTIFIER = dev.watchlink.testpeer; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_EMIT_LOC_STRINGS = YES; }; name = Debug; };
+  209000000000000000000004 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = WatchLinkTestPeer/Info.plist; CURRENT_PROJECT_VERSION = 2; MARKETING_VERSION = 0.2.0; PRODUCT_BUNDLE_IDENTIFIER = dev.watchlink.testpeer; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_EMIT_LOC_STRINGS = YES; }; name = Release; };
+ };
+ rootObject = 210000000000000000000001;
+}
