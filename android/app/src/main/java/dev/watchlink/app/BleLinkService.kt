@@ -1,11 +1,11 @@
 package dev.watchlink.app
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
@@ -17,7 +17,9 @@ import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
@@ -80,6 +82,20 @@ class BleLinkService : Service(), TransportEngine {
     private lateinit var pairing: SecurePairing
     private lateinit var healthWriter: HealthWriter
     private lateinit var dailyControls: DailyControls
+    private var bluetoothReceiverRegistered = false
+
+    private val bluetoothStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
+            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                BluetoothAdapter.STATE_ON -> if (server == null) startBluetooth()
+                BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
+                    stopBluetoothResources()
+                    update { it.copy(status = "Bluetooth를 켜주세요", advertising = false, paired = false, sas = null) }
+                }
+            }
+        }
+    }
 
     override val transportName: String = "BLE GATT"
     override fun isReady(): Boolean = pairing.ready && subscribed && device != null
@@ -97,13 +113,26 @@ class BleLinkService : Service(), TransportEngine {
         update { it.copy(hideNotificationContent = savedHideContent) }
         val manager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         adapter = manager.adapter
+        val bluetoothFilter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(bluetoothStateReceiver, bluetoothFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(bluetoothStateReceiver, bluetoothFilter)
+        }
+        bluetoothReceiverRegistered = true
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
             NotificationChannel("watchlink_link", getString(R.string.service_channel), NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+            ACTION_STOP -> {
+                getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit()
+                    .putBoolean("auto_reconnect_enabled", false).apply()
+                stopSelf()
+                return START_NOT_STICKY
+            }
             ACTION_CONFIRM -> {
                 runCatching {
                     pairing.confirm()
@@ -115,11 +144,17 @@ class BleLinkService : Service(), TransportEngine {
             }
             ACTION_UNPAIR -> {
                 pairing.resetTrust()
+                getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit()
+                    .putBoolean("auto_reconnect_enabled", false).apply()
                 update { it.copy(status = "이 Galaxy의 연결 정보 삭제됨", paired = false, sas = null) }
                 stopSelf()
                 return START_NOT_STICKY
             }
             else -> {
+                if (intent?.action == ACTION_START) {
+                    getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit()
+                        .putBoolean("auto_reconnect_enabled", true).apply()
+                }
                 startForeground(1, NotificationCompat.Builder(this, "watchlink_link")
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentTitle("WatchLink")
@@ -128,17 +163,18 @@ class BleLinkService : Service(), TransportEngine {
                 startBluetooth()
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun startBluetooth() {
+        if (server != null) return
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
             fail("Bluetooth 권한 필요"); return
         }
         val bt = adapter ?: run { fail("Bluetooth 미지원"); return }
         if (!bt.isEnabled) { fail("Bluetooth를 켜주세요"); return }
-        val advertiser = bt.bluetoothLeAdvertiser ?: run { fail("BLE 광고 미지원"); return }
+        if (bt.bluetoothLeAdvertiser == null) { fail("BLE 광고 미지원"); return }
         val manager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         val gattServer = manager.openGattServer(this, callbacks) ?: run { fail("GATT 서버 생성 실패"); return }
         server = gattServer
@@ -155,11 +191,34 @@ class BleLinkService : Service(), TransportEngine {
         service.addCharacteristic(phoneRx)
         service.addCharacteristic(tx)
         watchRx = tx
-        if (!gattServer.addService(service)) { fail("GATT 서비스 등록 실패"); return }
+        if (!gattServer.addService(service)) {
+            stopBluetoothResources()
+            fail("GATT 서비스 등록 실패")
+        }
+    }
+
+    private fun startAdvertising() {
+        val advertiser = adapter?.bluetoothLeAdvertiser ?: run {
+            stopBluetoothResources()
+            fail("BLE 광고 미지원")
+            return
+        }
         val settings = AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setConnectable(true).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).build()
         val data = AdvertiseData.Builder().addServiceUuid(ParcelUuid(serviceId)).setIncludeDeviceName(false).build()
         advertiser.startAdvertising(settings, data, advertCallback)
+    }
+
+    private fun stopBluetoothResources() {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED) {
+            runCatching { adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertCallback) }
+        }
+        runCatching { server?.close() }
+        server = null
+        watchRx = null
+        device = null
+        subscribed = false
+        synchronized(queue) { queue.clear(); sending = false }
     }
 
     private fun syncSettingsToWatch() {
@@ -174,10 +233,22 @@ class BleLinkService : Service(), TransportEngine {
         override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
             update { it.copy(status = "워치 연결 대기", advertising = true, lastError = null) }
         }
-        override fun onStartFailure(errorCode: Int) { fail("BLE 광고 실패: $errorCode") }
+        override fun onStartFailure(errorCode: Int) {
+            stopBluetoothResources()
+            fail("BLE 광고 실패: $errorCode")
+        }
     }
 
     private val callbacks = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: android.bluetooth.BluetoothGattService) {
+            if (service.uuid != serviceId || server == null) return
+            if (status == BluetoothGatt.GATT_SUCCESS) startAdvertising()
+            else {
+                stopBluetoothResources()
+                fail("GATT 서비스 등록 실패: $status")
+            }
+        }
+
         override fun onConnectionStateChange(remote: BluetoothDevice, status: Int, newState: Int) {
             if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 if (device != null && device != remote) {
@@ -351,9 +422,9 @@ class BleLinkService : Service(), TransportEngine {
     private fun fail(reason: String) { update { it.copy(lastError = reason, status = reason) } }
 
     override fun onDestroy() {
-        if (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED)
-            runCatching { adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertCallback) }
-        server?.close(); server = null
+        if (bluetoothReceiverRegistered) runCatching { unregisterReceiver(bluetoothStateReceiver) }
+        bluetoothReceiverRegistered = false
+        stopBluetoothResources()
         LinkRuntime.service = null
         update { LinkState(status = "연결되지 않음") }
         super.onDestroy()

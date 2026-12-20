@@ -4,11 +4,15 @@
 
 현재 WatchLink의 정상 설정 절차는 iPhone을 요구합니다. Apple 공식 안내는 Apple Watch 설정에서 iPhone과 Watch를 페어링하도록 설명합니다. WatchLink가 QR UI를 보여주는 것만으로 시스템 온보딩·Apple Account·App Store·계정 인증이 완료된 것은 아닙니다.
 
+이 결론은 **최초 활성화**에 해당합니다. 사용자의 Series 7 GPS는 Bluetooth 5.0을 지원하고 WatchLink watchOS 앱은 독립 실행형입니다. 최초 활성화와 앱 설치·BLE 승인 뒤에는 워치 앱이 Galaxy의 GATT 서비스를 직접 연결하므로, 매일 iPhone을 휴대할 필요는 없습니다. GPS 모델에는 LTE가 없지만 Galaxy와 가까운 거리에서 사용하는 BLE 경로에는 LTE가 필요하지 않습니다. 구체적인 설정은 [Series 7 GPS Galaxy 전용 연결 안내](GALAXY_ONLY_SERIES7.md)에 정리했습니다.
+
+무료 Personal Team으로 설치하면 Apple 개발 provisioning profile이 7일 뒤 만료됩니다. 일주일 뒤에는 Xcode로 다시 빌드·설치해야 할 수 있습니다. 유료 Apple Developer Program distribution path가 없으면 이 sideloaded watch app을 영구 설치 상태라고 보장할 수 없습니다. [Apple Developer Personal Team 안내](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+
 Apple Watch Companion은 최신 public docs에서 여러 Apple Watch 기기와 Android/Linux/Windows 조합의 실기기 결과를 보고합니다. `BUILD_AND_RELEASE.md`는 Watch8, SE 3, Series 6, SE 1 legacy 외에 Ultra 2/Watch8 Android 사례로 OnePlus 13과 OnePlus 6T를 열거합니다. 별도 `NO_ROOT_USB.md`는 USB-OTG 외부 dongle path를 설명하고 RTL8761B/BU와 unrooted Samsung SM-S931B에서 Watch discovery를 hardware-verified라고 보고합니다. README는 stock, unpatched non-root Android의 내장 Bluetooth HCI 경로를 막힌 경로로 설명합니다.
 
-이 결과는 중요한 연구 리드입니다. 보고된 Galaxy model/device discovery는 현재 WatchLink에서 사용자의 Galaxy로 실행한 실험이 아닙니다. SM-S931B의 dongle discovery 결과를 SE 2 full setup/activation, 내장 radio, 통화·HealthKit·background 기능으로 확장하지 않습니다. USB Host API를 통해 장치가 열거되는 것과 proprietary session/setup이 되는 것도 구분합니다. upstream 저장소에 license metadata가 없어 코드·바이너리를 이 프로젝트에 통합하지 않습니다.
+이 결과는 중요한 연구 리드입니다. 보고된 Galaxy model/device discovery는 현재 WatchLink에서 사용자의 Galaxy로 실행한 실험이 아닙니다. SM-S931B의 dongle discovery 결과를 Series 7 GPS full setup/activation, 내장 radio, 통화·HealthKit·background 기능으로 확장하지 않습니다. USB Host API를 통해 장치가 열거되는 것과 proprietary session/setup이 되는 것도 구분합니다. upstream 저장소에 license metadata가 없어 코드·바이너리를 이 프로젝트에 통합하지 않습니다.
 
-AWACTIWOW README는 Pi Zero 2 W와 Series 11 GPS 한 조합에서 결과를 보고합니다. macOS는 passive discovery로 한정되며 Linux host의 raw-HCI path를 사용합니다. 소유권 보호는 우회하지 않는다고 README가 명시하지만, 다른 모델과 SE 2 동작은 확인되지 않았고 source는 개인 비상업 라이선스입니다.
+AWACTIWOW README는 Pi Zero 2 W와 Series 11 GPS 한 조합에서 결과를 보고합니다. macOS는 passive discovery로 한정되며 Linux host의 raw-HCI path를 사용합니다. 소유권 보호는 우회하지 않는다고 README가 명시하지만, 다른 모델과 Series 7 GPS 동작은 확인되지 않았고 source는 개인 비상업 라이선스입니다.
 
 ## 경로 비교
 

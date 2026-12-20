@@ -11,7 +11,7 @@
 | sleep analysis | `SleepSessionRecord` 및 stage | in-bed와 awake/core/deep/REM 의미 구별 | 미구현 |
 | workout | `ExerciseSessionRecord` | session bounds, type, deletion | 미구현 |
 | HRV SDNN | 별도 지표/지원 record 확인 필요 | SDNN과 RMSSD를 치환하지 않음 | 미구현 |
-| ECG, SpO₂, wrist temperature | 항목별 public API 및 SE 2 sensor 확인 | 타 기기 source를 SE 2 자체 측정으로 표시 금지 | 미구현 |
+| ECG, SpO₂, 손목 온도 | 항목별 public API 및 Series 7 센서 확인 | 다른 기기의 source를 Series 7 자체 측정으로 표시 금지 | 미구현 |
 
 ## 데이터 신뢰성과 다음 구현 조건
 

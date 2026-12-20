@@ -119,3 +119,19 @@ Galaxy 앱에는 **내 시계·기능·발견하기** 세 탭을 두었습니다
 - Xcode generic destination에 OS 버전 메타데이터가 없다는 경고가 있었지만 watchOS와 iOS peer 타깃은 빌드됐습니다.
 
 세부 결과와 검증 범위는 [TEST_RESULTS.md](TEST_RESULTS.md)에 기록했습니다.
+
+## 2026-12-21 · 01:01 KST · WatchLink 0.5.0
+
+Series 7 GPS를 현재 제품 목표로 명시하고 Galaxy만 휴대하는 WatchLink app-to-app BLE 경로를 보강했습니다. 상세 조건은 [GALAXY_ONLY_SERIES7.md](GALAXY_ONLY_SERIES7.md)에 정리했습니다.
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android 16 tests, watchOS/iOS compile, 22 shared protocol fixtures, Python 11 tests |
+| Android GATT advertising order | PASS · compile | Advertising begins after successful GATT service registration |
+| Bluetooth adapter recovery | PASS · compile | Dynamic adapter-state receiver retries GATT startup after Bluetooth is enabled |
+| Android service recovery | PASS · compile | Sticky restart and opt-in boot/package-update restore receiver |
+| watchOS peer recovery | PASS · compile | Stored Galaxy peripheral identifier is retrieved and reconnected |
+| Galaxy ↔ Series 7 GPS real-hardware run | NOT_RUN | physical watch and Galaxy pairing session not available |
+| background/reboot delivery timing | NOT_RUN | requires a physical watch and the user's Galaxy |
+
+The independent watchOS app and Android foreground service still rely on Apple/Android scheduling, Bluetooth permissions, and OEM battery policy. The app-level BLE route avoids using iPhone as a daily relay after setup. It does not convert Apple's native phone or message service to the Galaxy SIM.

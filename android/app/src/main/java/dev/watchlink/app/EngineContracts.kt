@@ -69,7 +69,7 @@ enum class EvidenceLevel {
     UPSTREAM_REPORTED,
     REPOSITORY_SAMPLE,
     REPRODUCED_LAB,
-    REPRODUCED_SE2,
+    REPRODUCED_WATCH_GALAXY,
     BLOCKED,
     NOT_TESTED,
 }
@@ -130,7 +130,7 @@ class AndroidCapabilityRegistry(private val context: Context) : SettingsProvider
             Capability("samsung_health_ingestion", "Samsung Health 최종 반영", CapabilityStatus.NOT_TESTED,
                 EvidenceLevel.NOT_TESTED, "Health Connect → Samsung Health", "Health Connect 기록 성공을 Samsung Health UI 반영 성공으로 간주하지 않습니다."),
             Capability("watch_healthkit", "Watch HealthKit 읽기·동기화", CapabilityStatus.NOT_TESTED,
-                EvidenceLevel.NOT_TESTED, "실제 Apple Watch SE 2 필요", "watchOS simulator의 샘플은 실기기 센서·권한·백그라운드 동작을 증명하지 않습니다."),
+                EvidenceLevel.NOT_TESTED, "실제 Apple Watch Series 7 GPS 필요", "watchOS simulator의 샘플은 실기기 센서·권한·백그라운드 동작을 증명하지 않습니다."),
             Capability("background_ble", "Watch 백그라운드 BLE 알림", CapabilityStatus.RESEARCH,
                 EvidenceLevel.PUBLIC_API, "watchOS 스케줄·OS 정책", "watchOS는 백그라운드 실행을 제한합니다. foreground 테스트로 상시 전달을 보장하지 않습니다.",
                 "https://developer.apple.com/documentation/watchkit/using-background-tasks"),
@@ -165,7 +165,7 @@ fun EvidenceLevel.label(): String = when (this) {
     EvidenceLevel.UPSTREAM_REPORTED -> "외부 프로젝트 주장"
     EvidenceLevel.REPOSITORY_SAMPLE -> "저장소 샘플"
     EvidenceLevel.REPRODUCED_LAB -> "로컬 재현"
-    EvidenceLevel.REPRODUCED_SE2 -> "SE 2 실기기 재현"
+    EvidenceLevel.REPRODUCED_WATCH_GALAXY -> "Series 7 GPS와 Galaxy 실기기 재현"
     EvidenceLevel.BLOCKED -> "차단됨"
     EvidenceLevel.NOT_TESTED -> "미검증"
 }

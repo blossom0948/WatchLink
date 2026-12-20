@@ -1,6 +1,6 @@
 # WatchLink
 
-Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watchOS 앱입니다. Galaxy 앱의 화면 구조는 iPhone 기본 Watch 앱의 **내 시계**, **페이스 갤러리**, **발견하기** 구성을 참고합니다. WatchLink의 실제 기능과 OS 권한은 Galaxy 앱의 **내 시계**, **기능**, **발견하기**에서 관리합니다. iPhone test peer는 워치 배송 전 BLE 프로토콜 검사용 개발 도구입니다.
+Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 watchOS 앱입니다. Galaxy 앱의 화면 구조는 iPhone 기본 Watch 앱의 **내 시계**, **페이스 갤러리**, **발견하기** 구성을 참고합니다. WatchLink의 실제 기능과 OS 권한은 Galaxy 앱의 **내 시계**, **기능**, **발견하기**에서 관리합니다. iPhone test peer는 WatchLink 제품 기능이 아닌 BLE 개발 도구입니다.
 
 ## 현재 상태
 
@@ -12,13 +12,13 @@ Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watc
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.4.0 · versionCode 4 |
+| Android 버전 | 0.5.0 · versionCode 5 |
 | 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
 | iPhone test peer | 개발용 앱 설치·실행 확인. Galaxy 제품 사용 흐름에는 포함하지 않음 |
 | iPhone peer와 실제 Galaxy BLE 연결 | 실기기 BLE/SAS/ping 검증 전 |
-| Android와 실제 Apple Watch BLE 연결 | 워치 미도착으로 확인 전 |
+| Galaxy와 Series 7 GPS BLE 연결 | 실기기 장시간 연결과 재연결 확인 전 |
 | HealthKit 및 Samsung Health 화면 반영 | 실기기 확인 전 |
 | 실제 SIM 통화 제어 | 실기기 확인 전 |
 | Apple Watch 서명 및 설치 | 실제 Watch 연결 전 |
@@ -43,9 +43,9 @@ Apple Watch SE 2와 Galaxy 연동을 목표로 하는 Android 앱과 독립 watc
 
 ## 꼭 알아둘 점
 
-새 Apple Watch의 최초 활성화에는 Apple의 공식 iPhone 설정 절차가 필요합니다. WatchLink는 워치 자체를 처음 활성화하거나 Activation Lock을 처리하지 않습니다. 소유자 계정과 잠금이 정상인 상태에서 공식 설정을 마친 뒤 앱을 설치해야 합니다. [Apple Watch 공식 설정 안내](https://support.apple.com/ko-kr/109015)
+**매일 iPhone을 들고 다닐 필요는 없습니다.** 첫 활성화와 개발 앱 설치는 iPhone/Xcode로 진행합니다. 이후 WatchLink 워치 앱은 Galaxy의 BLE 서비스에 직접 연결하며 iPhone을 통신 중계기로 쓰지 않습니다. WatchLink 이외의 Apple 시스템 전화·메시지 연동은 Galaxy SIM에 연결되지 않습니다. 자세한 사용 순서와 한계는 [Series 7 GPS Galaxy 전용 사용 안내](docs/GALAXY_ONLY_SERIES7.md)에 있습니다. [Apple Watch 공식 설정 안내](https://support.apple.com/ko-kr/109015)
 
-watchOS 앱은 독립 실행형으로 설정했지만 실제 설치는 Apple 개발 서명 또는 App Store 배포가 필요합니다. 현재 프로젝트에는 Apple 팀 서명 정보가 없습니다. Android APK는 디버그 서명으로 만들어졌으며 Play Store용 릴리스가 아닙니다.
+watchOS 앱은 독립 실행형으로 설정했습니다. 실제 설치에는 Apple 서명이 필요하며, 무료 Personal Team profile은 7일 뒤 만료되어 다시 설치해야 합니다. 상시 사용하는 배포 경로는 Apple Developer Program 서명이 필요합니다. Android APK는 디버그 서명으로 만들어졌으며 Play Store용 릴리스가 아닙니다.
 
 iPhone 13 mini에서 Apple 기본 Watch 앱을 직접 열었습니다. 실제 Apple Watch가 페어링되어 있지 않아 **내 시계**의 최초 페어링 안내만 확인할 수 있었고, **페이스 갤러리**와 **발견하기**는 열렸습니다. 별도로 설치한 WatchLink Test Peer는 개발용 BLE 보조 도구입니다. 제가 제품 앱으로 오해해 iPhone에 설치한 것은 잘못된 해석이었습니다. Galaxy 사용자가 이 peer를 사용할 필요는 없습니다.
 
@@ -55,11 +55,11 @@ iPhone 13 mini에서 Apple 기본 Watch 앱을 직접 열었습니다. 실제 Ap
 
 현재 Android가 제공하는 BLE API 확인과 실제 WatchLink peer 연결을 구분합니다. **건강** 화면의 기능 목록에는 각 기능의 상태와 근거 범위를 표시하고, **설정** 화면에는 개인정보, 권한, 마지막 통신, 배터리, 연결 키 관리가 있습니다. Companion Device 권한을 얻어도 실제 Watch가 Call control과 호환된다는 뜻은 아닙니다.
 
-Apple Watch Companion, AWACTIWOW, Cross, OpiConnect 등 비슷한 upstream 저장소를 확인했습니다. Apple Watch Companion 저장소의 기기 결과는 SE 2/Galaxy 실험 결과가 아니고 license metadata도 확인되지 않습니다. AWACTIWOW는 개인 비상업 라이선스입니다. Cross 두 저장소는 license 확인이 안 되었고, CrossWatch README는 notification 기능이 비활성이라고 명시합니다. OpiConnect는 PolyForm Shield를 사용합니다. 따라서 프로젝트 코드를 복사하지 않고, 참고 범위와 검증 차이를 [upstream 감사](docs/UPSTREAM_AUDIT.md)에 남겼습니다.
+Apple Watch Companion, AWACTIWOW, Cross, OpiConnect 등 비슷한 upstream 저장소를 확인했습니다. 저장소별 기기 보고를 Series 7 GPS/Galaxy 실험 결과로 간주하지 않았고 라이선스 조건도 확인했습니다. 프로젝트 코드를 복사하지 않고, 참고 범위와 검증 차이를 [upstream 감사](docs/UPSTREAM_AUDIT.md)에 남겼습니다.
 
 Samsung Health가 Health Connect 기록을 읽어 표시하는지는 앱 권한 및 기기별 설정에 따라 달라집니다. 현재 상태 메시지는 Health Connect 저장 결과를 나타냅니다.
 
-캘린더 공유는 사용자가 권한을 승인한 뒤 다음 7일의 최대 8개 일정 제목과 시간을 전송합니다. 날씨 화면은 도시 이름과 선택 좌표를 Open-Meteo에 요청하고, 연락처 화면은 Android 선택기에서 고른 번호만 WatchLink 연결로 보냅니다. 카메라 셔터는 Galaxy에서 WatchLink 카메라 화면을 열어 둔 동안 사용할 수 있고 사진은 Pictures/WatchLink에 저장됩니다. 이 기능들은 Galaxy와 SE 2 실기기에서 아직 확인하지 않았습니다. 삼성 기본 카메라 앱 원격 제어, 프로덕션 APNs/FCM relay, 워치 통화 오디오 전달은 아직 구현되지 않았습니다.
+캘린더 공유는 사용자가 권한을 승인한 뒤 다음 7일의 최대 8개 일정 제목과 시간을 전송합니다. 날씨 화면은 도시 이름과 선택 좌표를 Open-Meteo에 요청하고, 연락처 화면은 Android 선택기에서 고른 번호만 WatchLink 연결로 보냅니다. 카메라 셔터는 Galaxy에서 WatchLink 카메라 화면을 열어 둔 동안 사용할 수 있고 사진은 Pictures/WatchLink에 저장됩니다. 이 기능들은 Galaxy와 Series 7 GPS 실기기에서 아직 확인하지 않았습니다. 삼성 기본 카메라 앱 원격 제어, 프로덕션 APNs/FCM relay, 워치 통화 오디오 전달은 아직 구현되지 않았습니다.
 
 ## 바로 빌드하기
 
@@ -79,7 +79,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 현재 [v0.4.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.4.0)에 APK를 올렸습니다. 후속 안정 Release에 `WatchLink-android.apk` 파일과 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)입니다. 현재 [v0.5.0 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.5.0)에 APK를 올렸습니다. 후속 안정 Release에 `WatchLink-android.apk` 파일과 증가 버전 태그를 올리면 앱에서 확인합니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 
@@ -106,7 +106,7 @@ xcodebuild -project WatchLink.xcodeproj \
 4. **암호화 ping 보내기**를 누르고 iPhone 진단 기록에서 Android ACK를 확인합니다.
 5. 알림을 확인하려면 Galaxy에서 알림 접근을 허용하고 테스트할 앱 하나만 선택합니다.
 
-이 peer는 `battery`, 통화, 건강 데이터를 위조해 보내지 않습니다. 실제 Galaxy app-level BLE와 암호화 ping/ACK만 확인합니다. SE 2 연결, Apple 초기 설정, watchOS background behavior를 증명하지 않습니다.
+이 peer는 `battery`, 통화, 건강 데이터를 위조해 보내지 않습니다. 실제 Galaxy app-level BLE와 암호화 ping/ACK만 확인합니다. Series 7 GPS 연결, Apple 초기 설정, watchOS background behavior를 증명하지 않습니다.
 
 ## 첫 연결 순서
 

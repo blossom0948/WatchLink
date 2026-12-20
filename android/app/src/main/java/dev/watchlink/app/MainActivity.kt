@@ -471,7 +471,7 @@ private fun LinkPage(
                     else -> "워치 연결 시작"
                 }, fontWeight = FontWeight.SemiBold)
             }
-            if (state.advertising && !state.paired) {
+            if (state.advertising || state.paired) {
                 TextButton(onClick = onStop, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("연결 중지")
                 }
@@ -703,6 +703,14 @@ private fun DiscoverPage(onNavigate: (MainTab) -> Unit) {
             DetailRow("Apple Watch 초기 활성화", "iPhone 필요", "ⓘ")
             InsetDivider()
             DetailRow("통화·건강·백그라운드", "워치 실기기 검증 전", "…")
+        }
+        GroupCard {
+            SectionLabel("외출할 때 iPhone 두고 가기")
+            Text("WatchLink를 워치에 설치하고 Galaxy와 한 번 연결한 뒤에는 앱끼리 Bluetooth LE로 직접 통신합니다. Series 7 GPS도 이 연결에는 LTE가 필요하지 않습니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Text("‘워치 연결 시작’을 누르면 Galaxy 재시작 뒤 연결 서비스 복구를 요청하도록 저장합니다. Samsung 설정 → 배터리 → 백그라운드 사용 제한에서 WatchLink를 ‘절전 예외 앱’에 넣으면 더 안정적입니다. Apple 시스템 전화·메시지 기능은 Galaxy SIM을 대신 사용하지 않으며, watchOS가 백그라운드 재연결을 늦출 수 있습니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         GroupCard {
             Text("WatchLink 연결은 Apple의 공식 페어링과 별개입니다. Apple Watch의 초기 활성화나 잠금 해제를 대체하지 않습니다.",

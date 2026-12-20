@@ -124,7 +124,7 @@ private struct WatchHomeView: View {
                 }
 
                 Section {
-                    Text("테스트 피어는 Apple Watch 초기 설정이나 SE 2 연결을 검증하지 않습니다. 건강 기록과 통화 오디오는 전송하지 않습니다.")
+                    Text("테스트 피어는 Apple Watch 초기 설정이나 Series 7 연결을 검증하지 않습니다. 건강 기록과 통화 오디오는 전송하지 않습니다.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)

@@ -5,7 +5,7 @@
 
 ## 맥락
 
-최종 목표에는 Apple Watch의 독립 초기 설정이 포함되지만 Apple 공식 설정은 iPhone 기반입니다. 공개 interop 저장소는 서로 다른 watch 모델, watchOS, Linux/Windows/Android host, root/USB 장치와 license 조건을 가집니다. Galaxy·SE 2 조합 결과로 일반화할 수 없습니다.
+최종 목표에는 Apple Watch의 독립 초기 설정이 포함되지만 Apple 공식 설정은 iPhone 기반입니다. 공개 interop 저장소는 서로 다른 watch 모델, watchOS, Linux/Windows/Android host, root/USB 장치와 license 조건을 가집니다. Series 7 GPS·Galaxy 조합 결과로 일반화할 수 없습니다.
 
 ## 결정
 
@@ -18,4 +18,4 @@
 
 ## 결과
 
-개발 전에는 iOS CoreBluetooth test peer로 Galaxy 실 BLE를 확인할 수 있습니다. 이는 SE 2 검증이 아니고, 모든 기기 앱 연결의 성공을 증명하지 않습니다. 최종 기능은 실제 Watch와 Galaxy에서 다시 검증합니다.
+개발 전에는 iOS CoreBluetooth test peer로 Galaxy 실 BLE를 확인할 수 있습니다. 이는 Series 7 GPS 검증이 아니고, 모든 기기 앱 연결의 성공을 증명하지 않습니다. 최종 기능은 실제 Watch와 Galaxy에서 다시 검증합니다.

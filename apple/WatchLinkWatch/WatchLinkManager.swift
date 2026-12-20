@@ -67,6 +67,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
 
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
+    private let peripheralIdentifierKey = "watchLinkGalaxyPeripheralIdentifier"
     private var phoneRX: CBCharacteristic?
     private var watchRX: CBCharacteristic?
     private var pairing = SecurePairing()
@@ -102,8 +103,25 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
-            status = "Galaxy 검색 중"
-            if self.peripheral == nil {
+            if let peripheral = self.peripheral {
+                if peripheral.state == .connected {
+                    if phoneRX == nil || watchRX == nil {
+                        status = "Galaxy 연결됨 · 서비스 확인 중"
+                        peripheral.discoverServices([CBUUID(nsuuid: Wire.service)])
+                    }
+                } else if peripheral.state != .connecting {
+                    status = "Galaxy 재연결 중"
+                    central.connect(peripheral)
+                }
+            } else if let saved = UserDefaults.standard.string(forKey: peripheralIdentifierKey),
+                      let identifier = UUID(uuidString: saved),
+                      let known = central.retrievePeripherals(withIdentifiers: [identifier]).first {
+                self.peripheral = known
+                known.delegate = self
+                status = "저장된 Galaxy에 재연결 중"
+                central.connect(known)
+            } else {
+                status = "Galaxy 검색 중"
                 central.scanForPeripherals(withServices: [CBUUID(nsuuid: Wire.service)])
             }
         } else { status = "Bluetooth를 켜주세요" }
@@ -113,6 +131,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                         advertisementData: [String : Any], rssi RSSI: NSNumber) {
         guard self.peripheral == nil else { return }
         self.peripheral = peripheral
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: peripheralIdentifierKey)
         peripheral.delegate = self
         central.stopScan()
         status = "Galaxy 연결 중"
@@ -120,6 +139,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: peripheralIdentifierKey)
         status = "서비스 확인 중"
         peripheral.discoverServices([CBUUID(nsuuid: Wire.service)])
     }
@@ -310,6 +330,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
 
     func unpair() {
         pairing.resetTrust()
+        UserDefaults.standard.removeObject(forKey: peripheralIdentifierKey)
         isPaired = false
         status = "이 워치의 연결 정보 삭제됨"
         peripheral.map { central?.cancelPeripheralConnection($0) }

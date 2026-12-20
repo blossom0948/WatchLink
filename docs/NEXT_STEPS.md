@@ -9,16 +9,16 @@
 5. 양쪽 6자리 SAS가 같을 때만 각 기기에서 승인합니다. iPhone peer의 ping ACK가 돌아오는지 확인합니다.
 6. 한 개의 비민감 테스트 앱 알림을 발생시켜 peer에 표시되는지 확인합니다. 실사용 KakaoTalk/SMS 전에 테스트 앱을 사용합니다.
 
-USB 경로 조사에서는 현재 Apple Watch Companion의 public `NO_ROOT_USB.md`가 unrooted Samsung `SM-S931B`와 외장 RTL8761B/BU dongle에서 Watch discovery를 보고한다는 점을 확인했습니다. 이는 하나의 upstream discovery claim입니다. full SE 2 setup과 사용자의 Galaxy 모델은 확인되지 않았고 WatchLink는 dongle protocol을 구현하지 않았습니다. 호환성이 확인되기 전에 USB adapter를 구매하지 마세요.
+USB 경로 조사에서는 현재 Apple Watch Companion의 public `NO_ROOT_USB.md`가 unrooted Samsung `SM-S931B`와 외장 RTL8761B/BU dongle에서 Watch discovery를 보고한다는 점을 확인했습니다. 이는 하나의 upstream discovery claim입니다. full Series 7 GPS setup과 사용자의 Galaxy 모델은 확인되지 않았고 WatchLink는 dongle protocol을 구현하지 않았습니다. 호환성이 확인되기 전에 USB adapter를 구매하지 마세요.
 
-이 경로는 Galaxy와 iPhone BLE + WatchLink protocol 확인입니다. SE 2 실기기 또는 Apple Watch 초기 설정의 대체가 아닙니다.
+이 경로는 Galaxy와 iPhone BLE + WatchLink protocol 확인입니다. Series 7 GPS 실기기 또는 Apple Watch 초기 설정의 대체가 아닙니다.
 
 ## 워치 도착 후
 
-1. SE 2 model identifier, GPS/Cellular, watchOS build, 배터리를 확인합니다.
+1. Series 7의 모델 식별자, GPS/Cellular, watchOS build, 배터리를 확인합니다.
 2. 소유자의 Apple Account로 Apple Watch 공식 설정을 먼저 완료하고 정상 activation/lock 상태를 유지합니다.
 3. Xcode에서 `WatchLinkWatch`를 선택하고 개인 bundle identifier와 Apple development team을 설정합니다.
-4. SE 2 설치 직후 WatchLink에서 BLE 광고를 하는 Galaxy와 연결하고 SAS를 양쪽에서 직접 비교합니다.
+4. Series 7에 설치한 뒤 WatchLink에서 BLE 광고를 하는 Galaxy와 연결하고 SAS를 양쪽에서 직접 비교합니다.
 5. 통화/건강/알림을 각각 별도 테스트합니다. 전화 제어 성공을 통화 음성 성공으로 기록하지 않습니다.
 6. iPhone 전원 끄기/일상 분리 테스트는 기본 BLE 앱 경로와 relay 경로를 분리해 관찰합니다.
 

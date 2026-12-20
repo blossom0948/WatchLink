@@ -1,13 +1,13 @@
 # 기능별 capability와 근거
 
-상태는 `EngineContracts.kt`의 enum 값과 일치합니다. `SUPPORTED`는 해당 Android public API를 현재 환경에서 쓸 수 있다는 뜻일 수 있고, SE 2 end-to-end 성공을 의미하지 않습니다. 각 항목의 범위와 근거를 함께 봐야 합니다.
+상태는 `EngineContracts.kt`의 enum 값과 일치합니다. `SUPPORTED`는 해당 Android public API를 현재 환경에서 쓸 수 있다는 뜻일 수 있고, Series 7 GPS end-to-end 성공을 의미하지 않습니다. 각 항목의 범위와 근거를 함께 봐야 합니다.
 
 | 기능 | 현재 상태 | 증거 수준 | 성공 범위 / 미확인 사항 |
 |---|---|---|---|
 | Android BLE advertiser/GATT API | 기기 API 검사에 따라 사용 가능 / 권한 필요 / unsupported | PUBLIC_API | WatchLink 앱 peer는 아직 실제 iPhone peer와 측정하지 않음 |
 | Galaxy ↔ iPhone test peer BLE | NOT_TESTED | NOT_TESTED | peer target은 추가. 개발자 서명 및 두 물리 기기 실행이 남음 |
 | Android USB Host API | 지원 여부·장착 기기 수 진단 | PUBLIC_API | 외장 dongle interface는 열지 않음. native watch protocol 실행 없음 |
-| Galaxy ↔ Apple Watch SE 2 BLE | NOT_TESTED | NOT_TESTED | Watch 미도착 |
+| Galaxy ↔ Apple Watch Series 7 GPS BLE | NOT_TESTED | NOT_TESTED | Series 7 GPS와 사용자 Galaxy의 실기기 장시간 연결 시험 필요 |
 | Apple 최초 설정/재설정 | REQUIRES_IPHONE | PUBLIC_API | Apple 공식 iPhone 경로 유지. 독립 초기화 성공 미주장 |
 | Apple Watch 시스템 설정 제어 | RESEARCH | NOT_TESTED | 앱 자체 설정과 system setting 구분 |
 | Android notification listener/RemoteInput | 권한 및 원본 action 필요 | PUBLIC_API | 선택 앱에 대해 실제 기기 확인 필요. 모든 앱의 답장 보장 불가 |
@@ -22,7 +22,7 @@
 | WatchLink Galaxy CameraX 원격 셔터 | `CAMERA` 권한과 WatchLink 카메라 화면 foreground 필요 | PUBLIC_API | Watch 셔터 요청, MediaStore 저장, BLE response 구현. 실제 Galaxy 카메라 테스트 전. Samsung Camera 앱은 제어하지 않음 |
 | Android → Watch 햅틱 찾기 | 앱 BLE 연결 필요 | PUBLIC_API | 워치에서 notification haptic 요청 후 결과 회신. 손목에서 감지되는지는 미검증 |
 | WatchLink 알림 개인정보 설정 | 양쪽 앱 페어링 시 동기화 | PUBLIC_API | 앱 내부 숨김 설정만 적용. Apple Watch 시스템 설정은 변경하지 않음 |
-| HealthKit 실기기 수집 | NOT_TESTED | NOT_TESTED | SE 2 실기기 및 HealthKit consent 필요 |
+| HealthKit 실기기 수집 | NOT_TESTED | NOT_TESTED | Series 7 GPS 실기기 및 HealthKit consent 필요 |
 | Samsung Health 최종 데이터 반영 | NOT_TESTED | NOT_TESTED | Health Connect write ACK로 판정하지 않음 |
 | APNs relay delivery | NOT_TESTED | NOT_TESTED | Local stub은 APNs·FCM 전송 불가. Apple Team/entitlement 없음 |
 | BLE와 relay cross-path dedup | Python deterministic harness 재현 | REPRODUCED_LAB | 11개 Python test 중 fake BLE 실패→relay→ACK 및 exactly-once case가 통과. Android/iPhone app에 delivery coordinator는 통합되지 않음 |
@@ -34,6 +34,6 @@
 - `UPSTREAM_REPORTED`는 외부 repo가 기기/기능 결과를 보고한 사실입니다.
 - `REPOSITORY_SAMPLE`은 코드가 존재한다는 뜻이며 동작 증명이 아닙니다.
 - `REPRODUCED_LAB`은 이 프로젝트에서 로컬 테스트를 재현하고 조건을 고정한 뒤에만 사용합니다.
-- `REPRODUCED_SE2`는 본인의 SE 2와 순정 Galaxy에서 end-to-end 기록을 남긴 뒤에만 사용합니다.
+- `REPRODUCED_WATCH_GALAXY`는 Series 7 GPS와 Galaxy에서 end-to-end 기록을 남긴 뒤에만 사용합니다.
 - `BLOCKED`는 특정 권한/기술/권리 제약이 확인된 경우 원인을 같이 기록합니다.
 - `NOT_TESTED`에는 장비, 인증서, 계정, 권한 등 남은 의존성을 씁니다.
