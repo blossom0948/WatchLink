@@ -131,6 +131,7 @@ Series 7 GPS를 현재 제품 목표로 명시하고 Galaxy만 휴대하는 Watc
 | Bluetooth adapter recovery | PASS · compile | Dynamic adapter-state receiver retries GATT startup after Bluetooth is enabled |
 | Android service recovery | PASS · compile | Sticky restart and opt-in boot/package-update restore receiver |
 | watchOS peer recovery | PASS · compile | Stored Galaxy peripheral identifier is retrieved and reconnected |
+| GitHub v0.5.0 Release asset | PASS | Anonymous 44,074,467-byte APK download matches GitHub SHA-256 digest and v0.4.0 signing certificate |
 | Galaxy ↔ Series 7 GPS real-hardware run | NOT_RUN | physical watch and Galaxy pairing session not available |
 | background/reboot delivery timing | NOT_RUN | requires a physical watch and the user's Galaxy |
 

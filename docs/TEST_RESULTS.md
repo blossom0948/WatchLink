@@ -28,8 +28,8 @@
 | GitHub Release updater parsing | PASS, 4 tests for numeric versions, APK asset selection, checksum, host validation |
 | Android PackageInstaller update handoff | PASS, compile. Galaxy install confirmation not run |
 | Android BLE recovery implementation | PASS, GATT registration before advertise, Bluetooth-on recovery, sticky service, boot restore opt-in compile |
-| GitHub latest Release + anonymous APK download | Pending, v0.5.0 release is being prepared |
-| APK identity/signature | PASS, `dev.watchlink.app` v0.5.0, signer digest matches the v0.4.0 APK |
+| GitHub latest Release + anonymous APK download | PASS, v0.5.0, 44,074,467 bytes, SHA-256 matches Release API digest |
+| Downloaded APK identity/signature | PASS, `dev.watchlink.app` v0.5.0, signer digest matches the v0.4.0 APK |
 | iPhone 13 mini Apple Watch app inspection | PASS, physical built-in app opened. No paired watch, so My Watch settings unavailable |
 | iPhone 13 mini test peer install and launch | PASS, developer tool only |
 
