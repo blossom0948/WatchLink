@@ -12,8 +12,8 @@
 | 6자리 연결 확인과 암호화 | 예 | Kotlin 및 Swift 도출 키 벡터 일치. 기기 키 저장소 동작은 미검증 |
 | 워치 배터리 수신 | 예 | 워치 하드웨어 미검증 |
 | 양방향 기기 찾기 | 예 | Galaxy는 워치 햅틱 요청, 워치는 Galaxy 알림음 요청. OEM·실제 워치 결과 미검증 |
-| 선택 앱 알림과 삭제 전달 | 예 | 에뮬레이터 화면 실행. Android 실알림 미검증 |
-| RemoteInput 답장, 알림 미루기 | 예 | 코드 빌드 확인. 원본 앱별 동작 미검증 |
+| 선택 앱 알림과 삭제 전달 | 예 | 앱 검색·아이콘 표시·민감 앱 제외를 구현. Android 실알림과 워치 전달 미검증 |
+| RemoteInput 답장, 알림 미루기 | 예 | 원본 action 실행 및 알림 미루기 구현. WatchLink 자체 RemoteInput 테스트 알림 추가. 실기기 답장 미검증 |
 | Android 통화 상태와 버튼 요청 | 예 | Companion 등록과 실제 SIM 통화 미검증 |
 | HealthKit 증분 변경·삭제와 Health Connect ACK 기반 저장 | 예 | 양쪽 앱 빌드. 실제 HealthKit 기록과 Samsung Health UI는 미검증 |
 | HealthKit 걸음·심박·거리·활동 칼로리·SpO₂·수면·운동 전송 | 예 | 7 record type 코드 빌드. 실제 센서 데이터와 권한은 미검증 |
@@ -23,7 +23,8 @@
 | 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
 | WatchLink CameraX 원격 셔터 | 예 | CAMERA 권한, foreground preview, MediaStore 저장, foreground 전용 암호화 워치 명령 및 응답 빌드. Galaxy 카메라 하드웨어 미검증 |
 | 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
-| Apple Watch 앱 참고 Android 화면 | 예 | 내 시계·기능·발견하기 탐색과 기능 카드 구현, 빌드/단위 테스트 통과. 새 화면 에뮬레이터 렌더는 System UI ANR로 보류 |
+| Apple Watch 앱 참고 Android 화면 | 예 | grouped list, 짧은 상태 문구, 유리형 탭, 페이지 전환 애니메이션. 에뮬레이터 홈 캡처 확인. 실기기 UX 미검증 |
+| 개인정보 제외 진단 내보내기 | 예 | SAF 문서 저장으로 OS·권한·연결 요약을 저장. 알림 본문·연락처·건강 기록·키 제외 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
 | 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
 | APNs 중계, 원격 서버 | 아니요 | Apple push 권한·credential과 TLS server가 없어 local stub만 존재 |

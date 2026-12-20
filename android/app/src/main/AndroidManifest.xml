@@ -30,6 +30,10 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application android:allowBackup="false" android:label="@string/app_name" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
@@ -67,5 +71,6 @@
             <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
         </service>
         <receiver android:name=".AppUpdateInstallReceiver" android:exported="false" />
+        <receiver android:name=".WatchLinkTestReplyReceiver" android:exported="false" />
     </application>
 </manifest>

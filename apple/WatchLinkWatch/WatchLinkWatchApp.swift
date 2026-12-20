@@ -11,9 +11,10 @@ struct WatchLinkWatchApp: App {
                 List {
                     Section("연결") {
                         Label(link.status, systemImage: link.isPaired ? "link" : "link.badge.plus")
+                            .contentTransition(.opacity)
                         if let sas = link.sas {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("이번 연결 확인 코드")
+                                Text("확인 코드")
                                 Text(sas).font(.title2).monospacedDigit()
                                 if !link.isPaired {
                                     Button("Galaxy와 같은 코드입니다") { link.confirmPairing() }
@@ -28,11 +29,11 @@ struct WatchLinkWatchApp: App {
                         }
                     }
                     Section("Galaxy 알림") {
-                        Text(link.notificationPermissionStatus)
+                        Label(link.notificationPermissionStatus, systemImage: "bell.badge")
                             .font(.caption).foregroundStyle(.secondary)
                         Button("워치 알림 허용") { link.requestNotificationPermission() }
                             .buttonStyle(.bordered)
-                        Text("허용한 앱 알림은 WatchLink 목록에 표시됩니다. 앱이 내려가 있을 때 watchOS 알림도 요청하지만, 백그라운드 BLE 알림은 watchOS의 실행 횟수와 시간 제한을 받습니다.")
+                        Text("허용한 Galaxy 앱 알림과 답장을 표시합니다.")
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                     Section("기능") {
@@ -49,6 +50,8 @@ struct WatchLinkWatchApp: App {
                         Label("워치 배터리", systemImage: "battery.75")
                         Text(link.batteryPercent.map { "\($0)% · 마지막 읽음" } ?? "배터리 상태 확인 불가")
                             .font(.caption).foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
+                            .animation(.snappy(duration: 0.24), value: link.batteryPercent)
                         Button("Galaxy에 배터리 보내기") { link.sendBattery() }
                             .buttonStyle(.bordered)
                             .watchLinkGlassEffect()
@@ -72,6 +75,8 @@ struct WatchLinkWatchApp: App {
                 link.start()
             }
             .onChange(of: scenePhase) { _, phase in link.setAppVisible(phase == .active) }
+            .animation(.snappy(duration: 0.22), value: link.isPaired)
+            .animation(.snappy(duration: 0.22), value: link.notifications.count)
         }
         .backgroundTask(.bluetoothAlert) {
             await link.prepareForBackgroundBluetoothAlert()
@@ -179,7 +184,7 @@ private struct HealthView: View {
                 syncing = true
                 HealthSync.sync(link: link) { syncing = false }
             }.disabled(syncing || !link.isPaired)
-            Text("걸음·심박·이동 거리·활동 칼로리·혈중 산소·수면 단계·운동 기록을 보냅니다. 새 기록은 최대 7일 범위이며, HealthKit과 Galaxy Health Connect 항목별 권한이 필요합니다. 연결이 끊기면 다시 동기화를 눌러 이어서 확인합니다.")
+            Text("최근 7일 · 건강 7개 항목 · 양쪽 기기의 권한 필요")
                 .font(.caption)
         }.navigationTitle("건강")
     }

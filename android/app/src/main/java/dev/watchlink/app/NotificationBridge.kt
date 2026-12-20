@@ -12,7 +12,6 @@ import org.json.JSONObject
 
 class NotificationBridge : NotificationListenerService() {
     companion object { @Volatile var active: NotificationBridge? = null }
-    private val excluded = listOf("bank", "wallet", "auth", "otp", "pay", "security")
 
     override fun onListenerConnected() {
         active = this
@@ -31,11 +30,12 @@ class NotificationBridge : NotificationListenerService() {
     }
 
     private fun process(sbn: StatusBarNotification) {
-        if (excluded.any { sbn.packageName.contains(it, true) }) return
+        val testNotification = WatchLinkTestNotification.isTest(sbn, packageName)
+        if (!testNotification && NotificationAppPolicy.isSensitive(sbn.packageName)) return
         LinkRuntime.observedPackages.value = LinkRuntime.observedPackages.value + sbn.packageName
         val prefs = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
         val allowed = prefs.getStringSet("allowed_packages", emptySet()).orEmpty()
-        if (sbn.packageName !in allowed) return
+        if (!testNotification && sbn.packageName !in allowed) return
         if (sbn.isOngoing || sbn.notification.category == Notification.CATEGORY_SERVICE) return
         val extras = sbn.notification.extras
         val hideContent = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
@@ -59,9 +59,10 @@ class NotificationBridge : NotificationListenerService() {
     fun reply(key: String, text: String): String {
         if (key.isBlank() || text.isBlank() || text.length > 1000) return "답장 내용 오류"
         val sbn = activeNotifications?.firstOrNull { it.key == key } ?: return "원본 알림 만료"
+        val testNotification = WatchLinkTestNotification.isTest(sbn, packageName)
         val allowed = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
             .getStringSet("allowed_packages", emptySet()).orEmpty()
-        if (sbn.packageName !in allowed) return "앱 허용 필요"
+        if (!testNotification && sbn.packageName !in allowed) return "앱 허용 필요"
         val action = sbn.notification.actions.orEmpty().firstOrNull { it.remoteInputs?.isNotEmpty() == true }
             ?: return "원본 앱 답장 미지원"
         if (action.isAuthenticationRequired && (getSystemService(KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked)

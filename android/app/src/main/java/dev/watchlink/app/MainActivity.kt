@@ -20,8 +20,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +75,9 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
@@ -135,8 +153,25 @@ private fun WatchLinkScreen(activity: MainActivity) {
     var healthPermissionStatus by remember { mutableStateOf("항목별 권한을 선택할 수 있습니다.") }
     var appUpdate by remember { mutableStateOf(AppUpdateUiState()) }
     var showUnpairConfirmation by remember { mutableStateOf(false) }
+    var diagnosticExportStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val capabilities = remember(activity, associationMessage) { AndroidCapabilityRegistry(activity).capabilities() }
+    val diagnosticLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) {
+            diagnosticExportStatus = "진단 저장을 취소했습니다."
+        } else {
+            val report = DiagnosticReport.format(DiagnosticReport.collect(activity, state))
+            scope.launch {
+                diagnosticExportStatus = runCatching {
+                    withContext(Dispatchers.IO) {
+                        activity.contentResolver.openOutputStream(uri)?.use { output ->
+                            output.write(report.toByteArray(Charsets.UTF_8))
+                        } ?: error("파일을 열 수 없습니다.")
+                    }
+                    "개인 정보 없이 진단 파일을 저장했습니다."
+                }.getOrElse { it.message ?: "진단 파일 저장에 실패했습니다." }
+            }
+        }
+    }
     val startPermissions = remember {
         arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE,
             Manifest.permission.POST_NOTIFICATIONS)
@@ -265,8 +300,17 @@ private fun WatchLinkScreen(activity: MainActivity) {
                             .padding(top = 12.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        PageHeading(tab, onBack = { tab = MainTab.Link })
-                        when (tab) {
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 18 }) togetherWith
+                                    (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 24 })
+                            },
+                            label = "watchlink-page-transition",
+                        ) { destination ->
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        PageHeading(destination, onBack = { tab = MainTab.Link })
+                        when (destination) {
                         MainTab.Link -> LinkPage(
                             state = state,
                             onStart = {
@@ -283,6 +327,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
                             activity = activity,
                             observed = observed,
                             allowed = allowed,
+                            connected = state.paired,
+                            onTestNotification = { WatchLinkTestNotification.post(activity) },
                             onAllowedChange = { pkg, checked ->
                                 allowed = if (checked) allowed + pkg else allowed - pkg
                                 prefs.edit().putStringSet("allowed_packages", allowed).apply()
@@ -366,6 +412,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
                             },
                             onHealthPermissions = { healthLauncher.launch(healthPermissions) },
                             onUnpair = { showUnpairConfirmation = true },
+                            diagnosticExportStatus = diagnosticExportStatus,
+                            onExportDiagnostics = { diagnosticLauncher.launch("WatchLink-diagnostics.txt") },
                         )
                         MainTab.Gallery -> FeatureGalleryPage(
                             onNavigate = { tab = it },
@@ -377,6 +425,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
                         MainTab.Weather -> WeatherPage(activity)
                         MainTab.Contacts -> ContactsPage(activity)
                         MainTab.Camera -> CameraPage(activity)
+                        }
+                            }
                         }
                 }
             }
@@ -401,29 +451,15 @@ private fun WatchLinkScreen(activity: MainActivity) {
 
 @Composable
 private fun PageHeading(tab: MainTab, onBack: () -> Unit) {
-    val subtitle = when (tab) {
-        MainTab.Link -> ""
-        MainTab.Notifications -> "필요한 알림만 안전하게"
-        MainTab.Calls -> "Galaxy 통화 제어"
-        MainTab.Health -> "걸음·심박·활동 기록"
-        MainTab.Settings -> "개인정보와 연결 진단"
-        MainTab.Calendar -> "다음 7일 일정을 워치로"
-        MainTab.Weather -> "도시 날씨를 워치로"
-        MainTab.Contacts -> "직접 고른 연락처만 공유"
-        MainTab.Camera -> "Galaxy 카메라 원격 셔터"
-        MainTab.Gallery -> "WatchLink 기능을 둘러보세요"
-        MainTab.Discover -> "처음 연결하는 방법과 지원 범위"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (tab !in setOf(MainTab.Link, MainTab.Gallery, MainTab.Discover)) {
-            TextButton(onClick = onBack) { Text("‹  내 시계") }
+            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                Text("‹  내 시계")
+            }
         }
         Text(tab.label, style = MaterialTheme.typography.headlineLarge.copy(
-            fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp,
+            fontSize = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp,
         ))
-        if (subtitle.isNotEmpty()) {
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -436,48 +472,42 @@ private fun LinkPage(
     onFindWatch: () -> Unit,
     onNavigate: (MainTab) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    val routes = remember {
-        listOf(
-            HomeRoute("알림", "미러링할 앱을 선택하고 답장을 관리합니다", MainTab.Notifications),
-            HomeRoute("전화", "통화 수락·거절 요청과 동반 기기 상태", MainTab.Calls),
-            HomeRoute("건강", "HealthKit과 Health Connect 기록", MainTab.Health),
-            HomeRoute("캘린더", "다음 7일 일정 제목과 시간만 공유", MainTab.Calendar),
-            HomeRoute("날씨", "도시를 선택해 현재 날씨 공유", MainTab.Weather),
-            HomeRoute("연락처", "직접 선택한 번호를 워치에 공유", MainTab.Contacts),
-            HomeRoute("카메라", "WatchLink 화면에서 워치 셔터로 촬영", MainTab.Camera),
-            HomeRoute("개인정보 및 연결 진단", "알림 가리기, 권한, 연결 정보", MainTab.Settings),
-        )
-    }
-    val filteredRoutes = routes.filter {
-        query.isBlank() || "${it.title} ${it.detail}".contains(query.trim(), ignoreCase = true)
-    }
     val lastSeen = state.lastSeen?.let {
         DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))
-    } ?: "없음"
+    } ?: "—"
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        GroupCard {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        GroupCard(modifier = Modifier.animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f))) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                WatchGlyph(48.dp, MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(14.dp))
+                Box(
+                    Modifier.size(68.dp).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF7FAFF))))
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(22.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { WatchGlyph(46.dp, MaterialTheme.colorScheme.primary) }
+                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Apple Watch", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text(if (state.paired) "WatchLink 앱이 연결되었습니다" else "WatchLink 기기 연결",
+                    Text("Apple Watch Series 7 GPS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Galaxy와 BLE 직접 연결",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 StatusPill(text = when {
                     state.paired -> "연결됨"
-                    state.advertising -> "대기 중"
+                    state.advertising -> "대기"
                     else -> "미연결"
                 }, positive = state.paired)
             }
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Button(
+                onClick = if (state.paired) onFindWatch else onStart,
+                enabled = state.paired || !state.advertising,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) {
                 Text(when {
-                    state.paired -> "연결 다시 시작"
-                    state.advertising -> "연결 대기 중"
-                    else -> "워치 연결 시작"
+                    state.paired -> "워치 찾기"
+                    state.advertising -> "연결을 기다리는 중"
+                    else -> "Apple Watch 연결"
                 }, fontWeight = FontWeight.SemiBold)
             }
             if (state.advertising || state.paired) {
@@ -485,79 +515,73 @@ private fun LinkPage(
                     Text("연결 중지")
                 }
             }
-            if (state.sas != null) {
-                Spacer(Modifier.height(8.dp))
+            AnimatedVisibility(
+                visible = state.sas != null && !state.paired,
+                enter = fadeIn(tween(160)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(100)) + shrinkVertically(tween(160)),
+            ) {
+                Spacer(Modifier.height(6.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)).padding(14.dp)) {
-                    Text("연결 확인 코드", style = MaterialTheme.typography.labelMedium,
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.60f)).padding(16.dp)) {
+                    Text("양쪽 코드가 같을 때 승인", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(state.sas, style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 3.sp),
+                    Text(state.sas.orEmpty(), style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 4.sp),
                         fontWeight = FontWeight.SemiBold)
                     if (!state.paired) {
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                            Text("두 기기의 코드가 같아요")
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)) {
+                            Text("이 코드로 연결")
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             InsetDivider()
-            DetailRow("워치 배터리", state.watchBattery?.let { "$it%" } ?: "수신 대기", "▰")
+            DetailRow("배터리", state.watchBattery?.let { "$it%" } ?: "—", "▰")
             InsetDivider()
             DetailRow("마지막 통신", lastSeen, "↗")
-            OutlinedButton(onClick = onFindWatch, enabled = state.paired,
-                modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp)) {
-                Text("워치에서 햅틱 재생")
+            state.lastResult?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            state.lastResult?.let {
-                Spacer(Modifier.height(7.dp))
-                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.lastError?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
             }
         }
 
-        TextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("설정 검색") },
-            leadingIcon = { SearchGlyph(18.dp, MaterialTheme.colorScheme.onSurfaceVariant) },
-            trailingIcon = if (query.isNotEmpty()) ({ TextButton(onClick = { query = "" }) { Text("지우기") } }) else null,
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                disabledContainerColor = MaterialTheme.colorScheme.surface,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-        )
-
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("WatchLink 설정")
+            SectionLabel("알림과 건강")
             GroupCard {
-                if (filteredRoutes.isEmpty()) {
-                    Text("‘$query’에 해당하는 항목이 없습니다.",
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else filteredRoutes.forEachIndexed { index, route ->
+                listOf(
+                    HomeRoute("알림", "", MainTab.Notifications),
+                    HomeRoute("전화", "", MainTab.Calls),
+                    HomeRoute("건강", "", MainTab.Health),
+                ).forEachIndexed { index, route ->
                     if (index > 0) InsetDivider()
                     HomeRouteRow(route, onClick = { onNavigate(route.tab) })
                 }
             }
         }
-
-        if (state.lastError != null) {
-            GroupCard { Text(state.lastError, color = MaterialTheme.colorScheme.error) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("앱")
+            GroupCard {
+                listOf(
+                    HomeRoute("캘린더", "", MainTab.Calendar),
+                    HomeRoute("날씨", "", MainTab.Weather),
+                    HomeRoute("연락처", "", MainTab.Contacts),
+                    HomeRoute("카메라", "", MainTab.Camera),
+                ).forEachIndexed { index, route ->
+                    if (index > 0) InsetDivider()
+                    HomeRouteRow(route, onClick = { onNavigate(route.tab) })
+                }
+            }
         }
-        Text(
-            "새 Apple Watch는 iPhone의 Watch 앱에서 먼저 설정해야 합니다. 그 다음 워치에서 WatchLink를 열어 연결하세요.",
-            modifier = Modifier.padding(horizontal = 3.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("WatchLink")
+            GroupCard {
+                HomeRouteRow(HomeRoute("설정 및 진단", "", MainTab.Settings), onClick = { onNavigate(MainTab.Settings) })
+            }
+        }
     }
 }
 
@@ -577,167 +601,166 @@ private fun HomeRouteRow(route: HomeRoute, onClick: () -> Unit) {
         MainTab.Discover -> Color(0xFF5E5CE6)
     }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(tint.copy(alpha = 0.12f)),
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center) {
-            NavigationGlyph(route.tab, tint, 18.dp)
+            NavigationGlyph(route.tab, tint, 19.dp)
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(route.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(route.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text("›", modifier = Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.outline, fontSize = 24.sp)
+        Text("›", modifier = Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.outline, fontSize = 22.sp)
     }
 }
 
 @Composable
 private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
-    val notifications = HomeRoute("알림과 답장", "선택한 앱의 알림을 전달하고 답장", MainTab.Notifications)
-    val calls = HomeRoute("전화 제어", "권한이 허용된 통화 동작 요청", MainTab.Calls)
-    val health = HomeRoute("건강 동기화", "HealthKit과 Health Connect 연동", MainTab.Health)
-    val controls = HomeRoute("음악과 기기 찾기", "재생 제어와 워치 햅틱 요청", MainTab.Link)
-    val calendar = HomeRoute("캘린더", "다음 7일 일정 공유", MainTab.Calendar)
-    val weather = HomeRoute("날씨", "선택한 도시의 현재 날씨", MainTab.Weather)
-    val contacts = HomeRoute("연락처", "직접 고른 번호만 워치에 공유", MainTab.Contacts)
-    val camera = HomeRoute("카메라 리모컨", "WatchLink 화면에서 원격 셔터", MainTab.Camera)
-
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        GroupCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
-                    contentAlignment = Alignment.Center,
-                ) { WatchGlyph(34.dp, MaterialTheme.colorScheme.primary) }
-                Spacer(Modifier.width(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("WatchLink", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text("Galaxy와 Apple Watch 사이의 기능", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val groups = listOf(
+        "연결" to listOf(
+            FeatureEntry("알림", "연결 필요", MainTab.Notifications),
+            FeatureEntry("전화", "권한 필요", MainTab.Calls),
+            FeatureEntry("건강", "권한 필요", MainTab.Health),
+        ),
+        "앱" to listOf(
+            FeatureEntry("캘린더", "일정 권한", MainTab.Calendar),
+            FeatureEntry("날씨", "도시 선택", MainTab.Weather),
+            FeatureEntry("연락처", "직접 선택", MainTab.Contacts),
+            FeatureEntry("카메라", "WatchLink 카메라", MainTab.Camera),
+            FeatureEntry("음악과 기기 찾기", "연결 필요", MainTab.Link),
+        ),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        groups.forEach { (title, entries) ->
+            SectionLabel(title)
+            GroupCard {
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) InsetDivider()
+                    FeatureEntryRow(entry) { onNavigate(entry.tab) }
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("카드를 눌러 기능 설정으로 이동하세요. 실제 워치 연결 전에는 동작 여부를 확인할 수 없습니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        SectionLabel("기능 둘러보기")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureTile(notifications, "실기기 확인 전", Color(0xFFFF9500), Modifier.weight(1f)) {
-                onNavigate(notifications.tab)
-            }
-            FeatureTile(health, "권한 필요", Color(0xFFFF3B30), Modifier.weight(1f)) {
-                onNavigate(health.tab)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureTile(calendar, "권한 필요", Color(0xFF5856D6), Modifier.weight(1f)) {
-                onNavigate(calendar.tab)
-            }
-            FeatureTile(weather, "도시 선택", Color(0xFF5AC8FA), Modifier.weight(1f)) {
-                onNavigate(weather.tab)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureTile(contacts, "선택 공유", Color(0xFFAF52DE), Modifier.weight(1f)) {
-                onNavigate(contacts.tab)
-            }
-            FeatureTile(camera, "CameraX", Color(0xFF007AFF), Modifier.weight(1f)) {
-                onNavigate(camera.tab)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureTile(calls, "OS 지원 확인 필요", Color(0xFF34C759), Modifier.weight(1f)) {
-                onNavigate(calls.tab)
-            }
-            FeatureTile(controls, "연결 후 사용", Color(0xFF007AFF), Modifier.weight(1f)) {
-                onNavigate(controls.tab)
             }
         }
     }
 }
 
+private data class FeatureEntry(val title: String, val status: String, val tab: MainTab)
+
 @Composable
-private fun FeatureTile(
-    route: HomeRoute,
-    evidence: String,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+private fun FeatureEntryRow(entry: FeatureEntry, onClick: () -> Unit) {
+    val tint = when (entry.tab) {
+        MainTab.Notifications -> Color(0xFFFF9500)
+        MainTab.Calls -> Color(0xFF34C759)
+        MainTab.Health -> Color(0xFFFF3B30)
+        MainTab.Calendar -> Color(0xFF5856D6)
+        MainTab.Weather -> Color(0xFF5AC8FA)
+        MainTab.Contacts -> Color(0xFFAF52DE)
+        MainTab.Camera -> Color(0xFF007AFF)
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(13.dp))
-                .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.16f), tint.copy(alpha = 0.07f)))),
-            contentAlignment = Alignment.Center,
-        ) { NavigationGlyph(route.tab, tint, 38.dp) }
-        Text(route.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(route.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(evidence, style = MaterialTheme.typography.labelSmall, color = tint, fontWeight = FontWeight.Medium)
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center) {
+            NavigationGlyph(entry.tab, tint, 19.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(entry.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium)
+        Text(entry.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", modifier = Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.outline, fontSize = 22.sp)
     }
 }
 
 @Composable
 private fun DiscoverPage(onNavigate: (MainTab) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GroupCard {
-            SectionLabel("처음 시작하기")
-            SetupStep("1", "Apple Watch 활성화", "새 워치의 최초 활성화와 Apple 페어링은 iPhone Watch 앱에서 진행합니다.")
+            SectionLabel("시작하기")
+            SetupStep("1", "Apple Watch 설정", "처음 설정은 iPhone에서 한 번 진행")
             InsetDivider()
-            SetupStep("2", "WatchLink 설치", "워치에 WatchLink 앱을 설치한 뒤 앱을 열어 둡니다.")
+            SetupStep("2", "WatchLink 설치", "워치에서 앱을 열고 권한 허용")
             InsetDivider()
-            SetupStep("3", "Galaxy에서 연결", "내 시계 탭에서 연결을 시작하고 양쪽에 표시된 확인 코드를 비교합니다.")
-            Spacer(Modifier.height(8.dp))
+            SetupStep("3", "Galaxy 연결", "양쪽의 확인 코드가 같을 때 승인")
             Button(onClick = { onNavigate(MainTab.Link) }, modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp)) {
-                Text("내 시계 설정 열기", fontWeight = FontWeight.SemiBold)
+                shape = RoundedCornerShape(15.dp)) {
+                Text("내 시계 열기", fontWeight = FontWeight.SemiBold)
             }
         }
         GroupCard {
-            SectionLabel("지원 범위")
-            DetailRow("Galaxy 설정과 연결", "WatchLink에서 관리", "↗")
+            SectionLabel("WatchLink로 쓸 수 있는 기능")
+            Text(
+                "앱 기능 구현 기준 · Series 7 GPS 실기기 연결 확인 전",
+                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FeatureStateRow("Galaxy ↔ 워치 BLE", "직접 연결", true)
             InsetDivider()
-            DetailRow("Apple Watch 초기 활성화", "iPhone 필요", "ⓘ")
+            FeatureStateRow("Galaxy 앱 알림", "선택한 앱", true)
             InsetDivider()
-            DetailRow("통화·건강·백그라운드", "워치 실기기 검증 전", "…")
+            FeatureStateRow("알림 답장", "원본 앱 지원 시", true)
+            InsetDivider()
+            FeatureStateRow("건강 동기화", "7개 기록 종류", true)
+            InsetDivider()
+            FeatureStateRow("음악·기기 찾기", "앱 연결 기능", true)
+            InsetDivider()
+            FeatureStateRow("캘린더·날씨·연락처", "앱 연결 기능", true)
+            InsetDivider()
+            FeatureStateRow("워치 카메라 셔터", "WatchLink 카메라", true)
+            InsetDivider()
+            FeatureStateRow("전화 제어", "Android 권한 필요", false, conditional = true)
         }
         GroupCard {
-            SectionLabel("외출할 때 iPhone 두고 가기")
-            Text("WatchLink를 워치에 설치하고 Galaxy와 한 번 연결한 뒤에는 앱끼리 Bluetooth LE로 직접 통신합니다. Series 7 GPS도 이 연결에는 LTE가 필요하지 않습니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Text("‘워치 연결 시작’을 누르면 Galaxy 재시작 뒤 연결 서비스 복구를 요청하도록 저장합니다. Samsung 설정 → 배터리 → 백그라운드 사용 제한에서 WatchLink를 ‘절전 예외 앱’에 넣으면 더 안정적입니다. Apple 시스템 전화·메시지 기능은 Galaxy SIM을 대신 사용하지 않으며, watchOS가 백그라운드 재연결을 늦출 수 있습니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionLabel("아직 지원하지 않는 기능")
+            FeatureStateRow("Apple Watch 최초 활성화", "iPhone 필요", false)
+            InsetDivider()
+            FeatureStateRow("Apple 기본 알림·통화 음성", "연동 경로 없음", false)
+            InsetDivider()
+            FeatureStateRow("워치 시스템 설정·페이스 변경", "공개 API 없음", false)
+            InsetDivider()
+            FeatureStateRow("Samsung Camera 앱 셔터", "WatchLink 카메라만", false)
+            InsetDivider()
+            FeatureStateRow("Bluetooth 범위 밖 알림", "APNs 서버 미연동", false)
         }
-        GroupCard {
-            Text("WatchLink 연결은 Apple의 공식 페어링과 별개입니다. Apple Watch의 초기 활성화나 잠금 해제를 대체하지 않습니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "워치 최초 활성화는 iPhone이 필요합니다. 이후 WatchLink는 Galaxy와 BLE로 직접 통신합니다. 백그라운드 전달은 두 기기의 절전 정책에 따라 지연될 수 있습니다.",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         }
+    }
+
+@Composable
+private fun FeatureStateRow(title: String, detail: String, available: Boolean, conditional: Boolean = false) {
+    val stateColor = when {
+        available -> Color(0xFF34C759)
+        conditional -> Color(0xFFFF9F0A)
+        else -> MaterialTheme.colorScheme.outline
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(stateColor))
+        Spacer(Modifier.width(12.dp))
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun SetupStep(number: String, title: String, detail: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center) {
             Text(number, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -763,39 +786,122 @@ private fun NotificationPage(
     activity: MainActivity,
     observed: Set<String>,
     allowed: Set<String>,
+    connected: Boolean,
+    onTestNotification: () -> Boolean,
     onAllowedChange: (String, Boolean) -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    var testStatus by remember { mutableStateOf("") }
     val listenerEnabled = NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName)
+    val notificationsEnabled = NotificationManagerCompat.from(activity).areNotificationsEnabled()
+    val launchableApps = remember(activity) { NotificationAppPolicy.launchablePackages(activity) }
+    val appRows = (observed + allowed + launchableApps).map { packageName ->
+        val label = runCatching {
+            activity.packageManager.getApplicationLabel(activity.packageManager.getApplicationInfo(packageName, 0)).toString()
+        }.getOrDefault(packageName.substringAfterLast('.'))
+        packageName to label
+    }.distinctBy { it.first }.filterNot { NotificationAppPolicy.isSensitive(it.first) }
+        .sortedBy { it.second.lowercase() }.filter { (pkg, label) ->
+        query.isBlank() || label.contains(query.trim(), true) || pkg.contains(query.trim(), true)
+    }
     GroupCard {
         SectionLabel("알림 접근")
-        DetailRow("상태", if (listenerEnabled) "허용됨" else "설정에서 직접 허용", if (listenerEnabled) "✓" else "!")
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = { activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-            modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(17.dp)) {
-            Text(if (listenerEnabled) "알림 접근 설정 열기" else "알림 접근 허용")
+        DetailRow("상태", if (listenerEnabled) "허용됨" else "설정 필요", if (listenerEnabled) "✓" else "!")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = { activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+            ) { Text("권한 설정") }
+            Button(
+                onClick = {
+                    testStatus = when {
+                        !connected -> "먼저 워치를 연결해 주세요."
+                        !notificationsEnabled -> "WatchLink 알림을 허용해 주세요."
+                        onTestNotification() -> "테스트 알림을 보냈습니다. 워치에서 답장해 보세요."
+                        else -> "테스트 알림을 표시하지 못했습니다."
+                    }
+                },
+                enabled = listenerEnabled && notificationsEnabled,
+                modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp),
+            ) { Text("테스트 알림") }
+        }
+        if (testStatus.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(testStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     GroupCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel("허용할 앱")
+            SectionLabel("앱 알림")
             Spacer(Modifier.weight(1f))
-            StatusPill("${allowed.size}개", positive = allowed.isNotEmpty())
+            StatusPill("${allowed.size}개 허용", positive = allowed.isNotEmpty())
         }
-        Spacer(Modifier.height(10.dp))
-        if (observed.isEmpty()) {
-            Text("알림이 도착하면 앱이 여기 표시됩니다. 결제·OTP 등 민감 앱은 기본 제외됩니다.",
+        Spacer(Modifier.height(8.dp))
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("앱 검색", maxLines = 1) },
+            leadingIcon = { SearchGlyph(18.dp, MaterialTheme.colorScheme.onSurfaceVariant) },
+            singleLine = true,
+            shape = RoundedCornerShape(15.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+        )
+        Spacer(Modifier.height(6.dp))
+        if (appRows.isEmpty()) {
+            Text(if (observed.isEmpty()) "알림이 도착하면 여기에 표시됩니다." else "검색 결과가 없습니다.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            observed.sorted().forEachIndexed { index, pkg ->
+            appRows.forEachIndexed { index, (pkg, label) ->
                 if (index > 0) InsetDivider()
-                SettingsSwitchRow(
-                    title = pkg.substringAfterLast('.'),
-                    subtitle = pkg,
-                    checked = pkg in allowed,
-                    onCheckedChange = { onAllowedChange(pkg, it) },
-                )
+                NotificationAppRow(activity, pkg, label, pkg in allowed) { onAllowedChange(pkg, it) }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Text("결제·인증 앱은 목록에서 제외됩니다.", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun NotificationAppRow(
+    activity: MainActivity,
+    packageName: String,
+    title: String,
+    allowed: Boolean,
+    onAllowedChange: (Boolean) -> Unit,
+) {
+    val icon = remember(activity, packageName) {
+        runCatching {
+            val drawable = activity.packageManager.getApplicationIcon(packageName)
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, 96, 96)
+            drawable.draw(android.graphics.Canvas(bitmap))
+            bitmap.asImageBitmap()
+        }.getOrNull()
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable { onAllowedChange(!allowed) }.padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)), contentAlignment = Alignment.Center) {
+            if (icon != null) {
+                Image(icon, contentDescription = null, modifier = Modifier.fillMaxSize())
+            } else {
+                Text(title.take(1).uppercase(), color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Switch(checked = allowed, onCheckedChange = onAllowedChange)
     }
 }
 
@@ -900,16 +1006,6 @@ private fun HealthPage(
         Spacer(Modifier.height(6.dp))
         Text(permissionStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    GroupCard {
-        SectionLabel("기능별 상태")
-        Text("HealthKit → WatchLink → Health Connect 순서로 전달합니다. Samsung Health의 실제 표시 상태는 별도로 확인해야 합니다.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-        AndroidCapabilityRegistry(activity).capabilities().forEachIndexed { index, capability ->
-            if (index > 0) InsetDivider()
-            CapabilityRow(capability)
-        }
-    }
 }
 
 @Composable
@@ -923,6 +1019,8 @@ private fun SettingsPage(
     onHideContent: (Boolean) -> Unit,
     onHealthPermissions: () -> Unit,
     onUnpair: () -> Unit,
+    diagnosticExportStatus: String,
+    onExportDiagnostics: () -> Unit,
 ) {
     val notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName)
     val healthAvailable = HealthConnectClient.getSdkStatus(activity) == HealthConnectClient.SDK_AVAILABLE
@@ -1005,26 +1103,30 @@ private fun SettingsPage(
         SectionLabel("연결 진단")
         DetailRow("Android", "API ${Build.VERSION.SDK_INT}", "◌")
         InsetDivider()
-        DetailRow("워치 배터리", state.watchBattery?.let { "$it% · 최근 수신" } ?: "수신 기록 없음", "▰")
+        DetailRow("WatchLink BLE", if (state.paired) "연결됨" else "연결 안 됨", "◌")
         InsetDivider()
-        DetailRow("통화 오디오", "Galaxy 현재 오디오 장치", "◉")
-        Spacer(Modifier.height(8.dp))
-        Text("진단은 공개 Android API 상태만 보여줍니다. 워치 BLE, 통화, 건강 기록의 실기기 성공은 별도로 시험해야 합니다.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DetailRow("워치 배터리", state.watchBattery?.let { "$it%" } ?: "—", "▰")
+        InsetDivider()
+        DetailRow("마지막 통신", lastSeen, "↗")
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = onExportDiagnostics, modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(15.dp)) {
+            Text("진단 정보 내보내기")
+        }
+        if (diagnosticExportStatus.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(diagnosticExportStatus, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     GroupCard {
         SectionLabel("앱 연결 정보")
-        Text("Galaxy의 WatchLink pairing 키만 이 기기에서 삭제합니다. 워치 앱에서도 연결 정보를 따로 삭제해야 재설정이 끝납니다.",
+        Text("Galaxy의 연결 키를 삭제합니다. 워치에서도 별도로 삭제해야 합니다.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onUnpair, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(17.dp)) {
             Text("이 Galaxy의 연결 키 삭제", color = MaterialTheme.colorScheme.error)
         }
-    }
-    GroupCard {
-        SectionLabel("시스템 설정")
-        Text("밝기, 집중 모드, 워치 페이스, Apple 계정, 초기 설정은 WatchLink에서 제어하지 않습니다. Apple의 공식 iPhone 설정 경로를 유지합니다.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1038,32 +1140,20 @@ private fun HealthMetric(label: String, value: String, modifier: Modifier = Modi
 }
 
 @Composable
-private fun CapabilityRow(capability: Capability) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(capability.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            StatusPill(capability.status.label(), positive = capability.status == CapabilityStatus.SUPPORTED)
-        }
-        Text("${capability.evidence.label()} · ${capability.scope}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(capability.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val shape = RoundedCornerShape(30.dp)
     val glass = Brush.verticalGradient(
-        if (dark) listOf(Color(0xFF55555B).copy(alpha = 0.62f), Color(0xFF242428).copy(alpha = 0.88f))
-        else listOf(Color.White.copy(alpha = 0.90f), Color(0xFFE3E3EA).copy(alpha = 0.84f)),
+        if (dark) listOf(Color(0xFF3D3D42).copy(alpha = 0.80f), Color(0xFF19191D).copy(alpha = 0.94f))
+        else listOf(Color.White.copy(alpha = 0.93f), Color(0xFFF8F8FB).copy(alpha = 0.90f)),
     )
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp)
-            .shadow(16.dp, shape)
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 7.dp)
+            .shadow(10.dp, shape)
             .clip(shape)
             .background(glass)
-            .border(1.dp, Color.White.copy(alpha = if (dark) 0.20f else 0.62f), shape)
+            .border(1.dp, Color.White.copy(alpha = if (dark) 0.16f else 0.80f), shape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
@@ -1074,15 +1164,26 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                 if (active) colors.primary else colors.onSurfaceVariant,
                 label = "tab-tint-${item.name}",
             )
+            val progress by animateFloatAsState(
+                if (active) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+                label = "tab-selection-${item.name}",
+            )
+            val glyphSize by animateDpAsState(
+                if (active) 22.dp else 20.dp,
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = 460f),
+                label = "tab-glyph-${item.name}",
+            )
             Column(
                 Modifier.weight(1f).height(54.dp).clip(CircleShape)
-                    .background(if (active) colors.primary.copy(alpha = if (dark) 0.17f else 0.12f) else Color.Transparent)
+                    .background(colors.primary.copy(alpha = progress * if (dark) 0.19f else 0.11f))
                     .clickable { onSelect(item) }
+                    .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 520f))
                     .padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                NavigationGlyph(item, tint, 21.dp)
+                NavigationGlyph(item, tint, glyphSize)
                 Text(item.label, color = tint, fontSize = 10.sp,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium)
             }
@@ -1091,14 +1192,17 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
 }
 
 @Composable
-internal fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(21.dp)
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+            modifier.fillMaxWidth()
+                .shadow(1.dp, shape)
+                .clip(shape)
                 .background(colors.surface)
-                .padding(14.dp),
+                .border(1.dp, colors.outline.copy(alpha = 0.07f), shape)
+                .padding(horizontal = 17.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content,
         )
@@ -1273,14 +1377,24 @@ internal fun SectionLabel(text: String) {
 
 @Composable
 private fun StatusPill(text: String, positive: Boolean) {
-    val color = if (positive) Color(0xFF34C759) else MaterialTheme.colorScheme.onSurfaceVariant
+    val color by animateColorAsState(
+        if (positive) Color(0xFF34C759) else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(200),
+        label = "status-color",
+    )
     Row(
-        Modifier.padding(start = 8.dp),
+        Modifier.padding(start = 8.dp).animateContentSize(spring(dampingRatio = 0.82f, stiffness = 480f)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold)
+        AnimatedContent(
+            targetState = text,
+            transitionSpec = { fadeIn(tween(120)) + slideInVertically(tween(150)) { it / 2 } togetherWith fadeOut(tween(80)) },
+            label = "status-label",
+        ) { label ->
+            Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

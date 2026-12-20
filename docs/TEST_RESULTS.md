@@ -1,41 +1,41 @@
 # 빌드 및 자동 검증 결과
 
-2026-12-21 전체 검사 `./scripts/test.sh`가 exit code 0으로 끝났습니다. APK는 `dev.watchlink.app`, versionCode 7로 생성됐고 v0.5.0과 Android debug signer digest가 같습니다. Galaxy 또는 Apple Watch 실기기 연결 검사는 수행하지 않았습니다.
+2026-12-21 `./scripts/test.sh`가 exit code 0으로 끝났습니다. APK는 `dev.watchlink.app` v0.6.2, versionCode 8로 생성됐습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 수행하지 않았습니다.
 
 ## 환경
 
 - macOS 27.3.0, arm64
 - Xcode 27.3, iOS SDK 27.3, watchOS SDK 27.3
-- Android Gradle Plugin 9.2.1, Gradle 9.7.1, Kotlin Compose Plugin 2.3.21
+- Android Gradle Plugin 9.2.1, Gradle 9.7.1, Android Studio JBR 25
 - compileSdk 36, targetSdk 36, minSdk 31
-- Android Studio JBR 25와 설치된 Android SDK
 
 ## 통과
 
 | 검사 | 결과 |
 |---|---|
 | Android `:app:assembleDebug` | PASS |
-| Android `:app:testDebugUnitTest` | PASS, 23 tests, 0 failures |
+| Android `:app:testDebugUnitTest` | PASS, 26 tests, 0 failures |
 | watchOS generic Simulator build | PASS, compile only |
-| iOS WatchLink test peer generic Simulator build | PASS, compile only |
+| iOS WatchLink test peer generic build | PASS, compile only |
 | Swift protocol smoke | PASS, framing, pairing vector, restart-safe message-ID ledger, 27 shared fixtures |
 | Python transport/relay harness | PASS, 11 tests |
 | 전체 `./scripts/test.sh` | PASS, exit 0 |
-| APK metadata | PASS, `dev.watchlink.app` v0.6.1, versionCode 7 |
-| APK signer | PASS, matches v0.5.0 signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
-| APK local SHA-256 | `786ff9d89e52bed4bedf69e44530616f0cdc92a16a24fdf45555a3dd32354c43` |
-| APK size | 44,153,223 bytes |
+| Android 홈 화면 및 발견하기 렌더 | PASS, `echo_verify` emulator, 1080 × 2400 캡처 |
+| APK metadata | PASS, `dev.watchlink.app` v0.6.2, versionCode 8 |
+| APK signer | PASS, matches v0.6.1 signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| APK local SHA-256 | `1900e1401376c1d4df2449fbf77f89a032dd2d28a6e768adfa3cfa7bdeb83218` |
+| APK size | 44,243,711 bytes |
 
 ## 실기기에서 미실행
 
-- Galaxy와 Apple Watch Series 7 GPS의 BLE 페어링, 재연결, notification delivery
-- HealthKit consent, 실제 센서 sample, Health Connect insert/delete, Samsung Health UI 반영
-- Galaxy Telecom 통화 제어, camera preview/shutter, PackageInstaller 확인 화면
-- watchOS 백그라운드 BLE 실행 횟수와 전달률
-- APNs, TLS relay 운영, iPhone 없는 Apple 초기 설정
-- 앱 프로세스 강제 종료 및 기기 재부팅을 포함한 ledger의 실제 기기 복구
+- Galaxy와 Apple Watch Series 7 GPS의 BLE pairing, 재연결, 알림 전달, 실제 앱 RemoteInput 답장
+- HealthKit 권한과 실제 센서 sample, Health Connect insert/delete 및 Samsung Health 화면 반영
+- Galaxy Telecom 통화 제어, WatchLink CameraX hardware shutter, PackageInstaller 승인 화면
+- watchOS 백그라운드 BLE 실행 횟수와 장시간 전달률
+- APNs와 운영 TLS relay, iPhone 없이 Apple 최초 설정
+- 앱 프로세스 종료 및 기기 재부팅 뒤의 BLE 복구
 
-시뮬레이터 컴파일과 API 매핑 검사는 실제 센서·BLE radio·Galaxy Health Connect provider의 성공을 증명하지 않습니다. SDK/OS에 따라 기록 유형, 사용자 권한 또는 제조사 정책의 결과가 달라질 수 있습니다. Apple과 Android 앱의 ledger는 중복 테스트에서 재생성 뒤 기존 ID를 거부했으며, 실제 SharedPreferences/UserDefaults를 사용한 장치 재부팅 검증은 아직 하지 않았습니다.
+에뮬레이터 캡처는 Compose 레이아웃 렌더만 확인합니다. Android/Galaxy BLE radio나 Apple Watch 동작을 증명하지 않습니다. Generic Xcode destination에서 OS version metadata 경고가 나왔지만 두 타깃 빌드는 성공했습니다. Gradle은 향후 Gradle 10에서 제거 예정인 deprecated 기능 경고를 표시했습니다.
 
 ## 재실행
 

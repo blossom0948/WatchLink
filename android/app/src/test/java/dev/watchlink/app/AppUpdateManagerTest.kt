@@ -61,9 +61,9 @@ class AppUpdateManagerTest {
     @Test
     fun addsCacheBusterToPublicReleaseAssetDownload() {
         assertEquals(
-            "https://github.com/example/WatchLink/releases/download/v0.6.1/WatchLink-android.apk?download=1",
+            "https://github.com/example/WatchLink/releases/download/v0.6.2/WatchLink-android.apk?download=1",
             AppUpdateManager.cacheBustedDownloadUrl(
-                "https://github.com/example/WatchLink/releases/download/v0.6.1/WatchLink-android.apk",
+                "https://github.com/example/WatchLink/releases/download/v0.6.2/WatchLink-android.apk",
             ),
         )
     }

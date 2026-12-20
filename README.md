@@ -12,8 +12,8 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.6.1 · versionCode 7 |
-| 새 Galaxy 화면 렌더 확인 | 에뮬레이터 System UI ANR로 보류 |
+| Android 버전 | 0.6.2 · versionCode 8 |
+| 새 Galaxy 화면 렌더 확인 | Android 에뮬레이터에서 홈 화면 캡처 확인 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
 | iPhone test peer | 개발용 앱 설치·실행 확인. Galaxy 제품 사용 흐름에는 포함하지 않음 |
@@ -38,6 +38,8 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 - WatchLink CameraX 미리보기와 워치 원격 셔터, Pictures/WatchLink에 사진 저장
 - Android 미디어 세션의 재생, 일시정지, 이전 곡, 다음 곡 제어
 - 버튼을 눌렀을 때 Galaxy 알림 소리를 최대 5초 재생
+- 앱 이름 검색과 아이콘이 있는 알림 허용 목록, WatchLink RemoteInput 테스트 알림
+- 개인 메시지·연락처·건강 기록·페어링 키를 제외한 진단 텍스트 내보내기
 - 두 앱 사이의 ECDH 키 합의, 6자리 사용자 확인 코드, AES-GCM 암호화
 - Galaxy에서 워치 햅틱 찾기, WatchLink 앱 개인정보 설정 동기화, Android 연결 진단
 - GitHub Release 버전 확인과 APK SHA-256·앱 ID·서명 검증, Android PackageInstaller 설치 요청
@@ -80,7 +82,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.1 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.1)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.2 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.2)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 
@@ -99,7 +101,7 @@ xcodebuild -project WatchLink.xcodeproj \
 
 ### 워치 도착 전 iPhone BLE peer
 
-`apple/WatchLinkTestPeer.xcodeproj`는 워치 도착 전 Galaxy BLE 서버를 확인하는 선택 개발 도구입니다. Galaxy 제품을 설치하거나 평소 사용하는 데 필요하지 않습니다. Android 화면의 새 탭 구조는 컴파일과 단위 테스트를 통과했습니다. 현재 에뮬레이터는 System UI ANR로 렌더 확인이 보류되어 있습니다.
+`apple/WatchLinkTestPeer.xcodeproj`는 워치 도착 전 Galaxy BLE 서버를 확인하는 선택 개발 도구입니다. Galaxy 제품을 설치하거나 평소 사용하는 데 필요하지 않습니다. Android 화면의 새 구조는 전체 빌드와 단위 테스트를 통과했고 홈 화면을 에뮬레이터에서 캡처했습니다. 에뮬레이터 화면은 BLE 또는 Galaxy·Apple Watch 연결을 검증하지 않습니다.
 
 1. Galaxy에 APK를 설치하고 WatchLink 앱에서 **워치 연결 시작**을 누릅니다.
 2. iPhone에서 `WatchLinkTestPeer`를 실행하고 **Galaxy 검색**을 누릅니다.

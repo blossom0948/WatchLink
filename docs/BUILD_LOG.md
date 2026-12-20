@@ -174,3 +174,22 @@ Apple Watch native system settings, Apple initial activation without an iPhone, 
 | Galaxy ↔ Series 7 GPS hardware test | NOT_RUN · requires both physical devices |
 
 real APNs fallback and BLE/relay path transition remain unintegrated because there is no APNs signing credential or deployed TLS relay. New ledger behavior is covered by code and local tests, but app termination/reboot behavior on a physical watch/Galaxy still needs verification.
+
+## 2026-12-21 · 02:37 KST · WatchLink 0.6.2
+
+The Galaxy app now presents the My Watch, Features, and Discover surfaces as compact grouped lists with animated status and tab transitions. The notification page has searchable app labels/icons and a WatchLink RemoteInput test notification. Settings exports a diagnostics summary that omits alert content, contacts, health records, pairing keys, and identifiers. Discover explains the app-level BLE route and separates implemented WatchLink features from unavailable Apple system features. This Android app-level list is implementation status, not Series 7 GPS hardware evidence.
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android unit tests | PASS · 26 tests, 0 failures |
+| watchOS and iOS test-peer generic builds | PASS · compile only |
+| Swift protocol fixtures | PASS · 27 shared JSON fixtures |
+| Python transport/relay tests | PASS · 11 tests |
+| Android home and Discover rendering | PASS · `echo_verify` emulator, 1080 × 2400 |
+| APK identity | `dev.watchlink.app` · v0.6.2 · versionCode 8 |
+| APK size / SHA-256 | 44,243,711 bytes · `1900e1401376c1d4df2449fbf77f89a032dd2d28a6e768adfa3cfa7bdeb83218` |
+| APK signer | PASS · matches v0.6.1 certificate `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| Galaxy ↔ Series 7 GPS hardware test | NOT_RUN · requires both physical devices |
+
+The rendered emulator screens confirm Compose layout only. They do not test physical Galaxy BLE, Apple Watch delivery, or the test alert's round-trip reply. APNs delivery, native Apple notifications/settings, and Galaxy SIM call audio remain unavailable through the current implementation.
