@@ -6,13 +6,13 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 
 | 항목 | 상태 |
 |---|---|
-| Android v0.6.3 APK 빌드 | 완료 · 단위 테스트는 v0.6.2에서 마지막 실행 |
+| Android v0.6.4 APK 빌드 | 완료 · 전체 자동 검사 통과 |
 | watchOS 앱 컴파일 | 완료 |
 | iPhone test peer SwiftUI 빌드 | 완료 |
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.6.3 · versionCode 9 |
+| Android 버전 | 0.6.4 · versionCode 10 |
 | 새 Galaxy 화면 렌더 확인 | Android 에뮬레이터에서 홈 화면 캡처 확인 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
@@ -28,7 +28,9 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 - BLE 연결 상태, 마지막 통신 시간, 워치 배터리 표시
 - 직접 선택한 Android 앱의 알림 미러링
 - 원본 알림의 RemoteInput 답장과 Android 알림 미루기
+- Galaxy에서 편집하는 워치 빠른 답장 문구와 작은 알림 이미지 전달
 - 연결을 확인한 뒤 통화 수락, 거절, 종료 요청
+- Galaxy 통화 오디오 endpoint 종류를 표시하고 워치 배터리 충전 상태와 저전력 알림을 확인
 - HealthKit의 걸음·심박·걷기·달리기 거리·자전거 거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박·VO₂ max를 Health Connect로 증분 동기화
 - HealthKit 변경·삭제를 Health Connect ACK 뒤에 반영하고 원본 ID를 유지해 재전송 중복을 줄임
 - Health Connect에서 허용된 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박과 최근 VO₂ max 조회
@@ -83,7 +85,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.3 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.3)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.4 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.4)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 

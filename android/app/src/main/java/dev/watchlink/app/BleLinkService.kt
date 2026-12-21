@@ -39,11 +39,13 @@ data class LinkState(
     val paired: Boolean = false,
     val sas: String? = null,
     val watchBattery: Int? = null,
+    val watchCharging: Boolean? = null,
     val lastSeen: Long? = null,
     val lastError: String? = null,
     val lastResult: String? = null,
     val healthStatus: String = "동기화 전",
     val hideNotificationContent: Boolean = false,
+    val replyTemplates: List<String> = ReplyTemplatePolicy.defaults,
     val settingsStatus: String = "앱 설정 동기화 대기",
 )
 
@@ -52,6 +54,7 @@ data class ActiveCallSnapshot(
     val state: String,
     val displayName: String,
     val maskedNumber: String,
+    val audioRoute: String = "확인 중",
 )
 
 object LinkRuntime {
@@ -126,7 +129,10 @@ class BleLinkService : Service(), TransportEngine {
         dailyControls = DailyControls(this)
         val savedHideContent = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
             .getBoolean("hide_notification_content", false)
-        update { it.copy(hideNotificationContent = savedHideContent) }
+        val savedReplyTemplates = ReplyTemplatePolicy.decode(
+            getSharedPreferences("watchlink_settings", MODE_PRIVATE).getString("reply_templates", null),
+        )
+        update { it.copy(hideNotificationContent = savedHideContent, replyTemplates = savedReplyTemplates) }
         val manager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         adapter = manager.adapter
         val bluetoothFilter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -238,11 +244,14 @@ class BleLinkService : Service(), TransportEngine {
     }
 
     private fun syncSettingsToWatch() {
-        val hidden = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
-            .getBoolean("hide_notification_content", false)
+        val prefs = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
+        val hidden = prefs.getBoolean("hide_notification_content", false)
+        val templates = ReplyTemplatePolicy.decode(prefs.getString("reply_templates", null))
         sendSecure(Protocol.message("settings_patch", JSONObject()
             .put("revision", System.currentTimeMillis())
-            .put("values", JSONObject().put("hideNotificationContent", hidden))))
+            .put("values", JSONObject()
+                .put("hideNotificationContent", hidden)
+                .put("replyTemplates", org.json.JSONArray(templates)))))
     }
 
     private val advertCallback = object : AdvertiseCallback() {
@@ -349,7 +358,12 @@ class BleLinkService : Service(), TransportEngine {
         update { it.copy(lastSeen = System.currentTimeMillis(), status = "앱 연결됨") }
         val p = plain.optJSONObject("payload") ?: JSONObject()
         when (plain.optString("type")) {
-            "battery" -> update { it.copy(watchBattery = p.optInt("level", -1).takeIf { n -> n in 0..100 }) }
+            "battery" -> {
+                val level = p.optInt("level", -1).takeIf { it in 0..100 }
+                val charging = if (p.has("charging")) p.optBoolean("charging") else null
+                update { it.copy(watchBattery = level, watchCharging = charging) }
+                if (level != null) WatchBatteryAlert.onBatteryUpdate(this, level, charging)
+            }
             "result" -> update { it.copy(lastResult = p.optString("status", "기기 응답 수신됨")) }
             "reply" -> {
                 val result = NotificationBridge.active?.reply(p.optString("key"), p.optString("text")) ?: "알림 접근 권한 없음"
@@ -370,12 +384,26 @@ class BleLinkService : Service(), TransportEngine {
             }
             "settings_patch" -> {
                 val values = p.optJSONObject("values") ?: JSONObject()
-                if (values.has("hideNotificationContent")) {
-                    val hidden = values.optBoolean("hideNotificationContent")
-                    getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit()
-                        .putBoolean("hide_notification_content", hidden).apply()
-                    NotificationBridge.active?.syncActive()
-                    update { it.copy(hideNotificationContent = hidden, settingsStatus = "워치에서 설정 적용 확인됨") }
+                val hasHideContent = values.has("hideNotificationContent")
+                val hasReplyTemplates = values.has("replyTemplates")
+                if (hasHideContent || hasReplyTemplates) {
+                    val hidden = values.optBoolean("hideNotificationContent", LinkRuntime.state.value.hideNotificationContent)
+                    val templateArray = values.optJSONArray("replyTemplates")
+                    val templates = if (hasReplyTemplates) ReplyTemplatePolicy.normalize(
+                        (0 until (templateArray?.length() ?: 0)).mapNotNull { index ->
+                            templateArray?.optString(index)?.takeIf(String::isNotBlank)
+                        },
+                    ) else LinkRuntime.state.value.replyTemplates
+                    getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit().apply {
+                        if (hasHideContent) putBoolean("hide_notification_content", hidden)
+                        if (hasReplyTemplates) putString("reply_templates", ReplyTemplatePolicy.encode(templates))
+                    }.apply()
+                    if (hasHideContent) NotificationBridge.active?.syncActive()
+                    update { it.copy(
+                        hideNotificationContent = if (hasHideContent) hidden else it.hideNotificationContent,
+                        replyTemplates = templates,
+                        settingsStatus = "워치에서 설정 적용 확인됨",
+                    ) }
                     sendSecure(Protocol.message("settings_result", JSONObject()
                         .put("for", id).put("revision", p.optLong("revision")).put("status", "applied")))
                 } else {

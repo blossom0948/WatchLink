@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct WatchLinkWatchApp: App {
@@ -48,7 +49,9 @@ struct WatchLinkWatchApp: App {
                     }
                     Section("기기") {
                         Label("워치 배터리", systemImage: "battery.75")
-                        Text(link.batteryPercent.map { "\($0)% · 마지막 읽음" } ?? "배터리 상태 확인 불가")
+                        Text(link.batteryPercent.map {
+                            "\($0)% · \(link.batteryCharging ? "충전 중" : "마지막 읽음")"
+                        } ?? "배터리 상태 확인 불가")
                             .font(.caption).foregroundStyle(.secondary)
                             .contentTransition(.numericText())
                             .animation(.snappy(duration: 0.24), value: link.batteryPercent)
@@ -125,9 +128,18 @@ private struct NotificationDetail: View {
         List {
             Text(link.hideNotificationContent ? "알림 내용 가림" : note.title).font(.headline)
             if !link.hideNotificationContent { Text(note.body) }
+            if !link.hideNotificationContent,
+               let data = note.imageData,
+               let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("알림 이미지")
+            }
             if note.canReply {
                 Section("빠른 답장") {
-                    ForEach(["확인했어요", "곧 갈게요", "고마워요"], id: \.self) { reply in
+                    ForEach(link.replyTemplates, id: \.self) { reply in
                         Button(reply) { link.reply(to: note.id, text: reply) }
                             .disabled(!link.isPaired)
                     }
@@ -150,7 +162,7 @@ private struct CallView: View {
                 if let call = link.currentCall {
                     Text(call.name.isEmpty ? call.maskedNumber : call.name).font(.headline)
                     Text(call.state)
-                    Label("통화 음성은 Galaxy에서 재생", systemImage: "speaker.wave.2")
+                    Label("오디오 · \(call.audioRoute)", systemImage: "speaker.wave.2")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if call.state == "RINGING" {

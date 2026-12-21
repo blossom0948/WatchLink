@@ -11,6 +11,7 @@ struct MirroredNotification: Identifiable {
     let body: String
     let canReply: Bool
     let postedAt: Date
+    let imageData: Data?
 }
 
 struct MirroredCall {
@@ -18,6 +19,7 @@ struct MirroredCall {
     let state: String
     let name: String
     let maskedNumber: String
+    let audioRoute: String
 }
 
 struct WatchCalendarEvent: Identifiable {
@@ -46,8 +48,11 @@ struct WatchSharedContact: Identifiable {
 }
 
 final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelegate, CBPeripheralDelegate, UNUserNotificationCenterDelegate {
+    private static let defaultReplyTemplates = ["확인했어요", "곧 갈게요", "고마워요"]
+
     @Published var status = "연결되지 않음"
     @Published var batteryPercent: Int?
+    @Published var batteryCharging = false
     @Published var sas: String?
     @Published var isPaired = false
     @Published var notifications: [MirroredNotification] = []
@@ -56,6 +61,7 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
     @Published var lastSeen: Date?
     @Published var healthStatus = "동기화 전"
     @Published var hideNotificationContent = false
+    @Published var replyTemplates = WatchLinkManager.defaultReplyTemplates
     @Published var settingsStatus = "앱 설정 동기화 대기"
     @Published var calendarEvents: [WatchCalendarEvent] = []
     @Published var calendarStatus = "Galaxy에서 일정을 공유해 주세요"
@@ -85,6 +91,9 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         UNUserNotificationCenter.current().delegate = self
         refreshNotificationPermission()
         hideNotificationContent = UserDefaults.standard.bool(forKey: "hideNotificationContent")
+        replyTemplates = Self.normalizedReplyTemplates(
+            UserDefaults.standard.stringArray(forKey: "replyTemplates") ?? Self.defaultReplyTemplates,
+        )
         settingsSyncPending = UserDefaults.standard.bool(forKey: "hideNotificationContentPending")
         WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
         refreshBattery()
@@ -297,7 +306,8 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
                 title: payload["title"] as? String ?? "",
                 body: payload["body"] as? String ?? "",
                 canReply: payload["canReply"] as? Bool ?? false,
-                postedAt: Date(timeIntervalSince1970: Double(payload["postedAt"] as? Int ?? 0) / 1000))
+                postedAt: Date(timeIntervalSince1970: Double(payload["postedAt"] as? Int ?? 0) / 1000),
+                imageData: (payload["imageJpeg"] as? String).flatMap { Data(base64Encoded: $0) })
             alertForIncomingNotification(item)
             notifications.removeAll { $0.id == key }
             notifications.insert(item, at: 0)
@@ -313,7 +323,8 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
             let call = MirroredCall(id: payload["callId"] as? String ?? "",
                 state: payload["state"] as? String ?? "UNKNOWN",
                 name: payload["name"] as? String ?? "",
-                maskedNumber: payload["maskedNumber"] as? String ?? "")
+                maskedNumber: payload["maskedNumber"] as? String ?? "",
+                audioRoute: payload["audioRoute"] as? String ?? "Galaxy 오디오")
             currentCall = call.state == "DISCONNECTED" ? nil : call
         case "calendar_snapshot":
             let values = (payload["events"] as? [[String: Any]] ?? []).prefix(8)
@@ -369,18 +380,30 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
             WKInterfaceDevice.current().play(.notification)
             sendSecure(Wire.message("result", ["for": id, "status": "워치 햅틱 재생 요청됨"]))
         case "settings_patch":
-            if let values = payload["values"] as? [String: Any],
-               let hidden = values["hideNotificationContent"] as? Bool {
-                hideNotificationContent = hidden
-                UserDefaults.standard.set(hidden, forKey: "hideNotificationContent")
-                settingsSyncPending = false
-                UserDefaults.standard.set(false, forKey: "hideNotificationContentPending")
+            if let values = payload["values"] as? [String: Any] {
+                var applied = false
+                if let hidden = values["hideNotificationContent"] as? Bool {
+                    hideNotificationContent = hidden
+                    UserDefaults.standard.set(hidden, forKey: "hideNotificationContent")
+                    settingsSyncPending = false
+                    UserDefaults.standard.set(false, forKey: "hideNotificationContentPending")
+                    applied = true
+                }
+                if let templates = values["replyTemplates"] as? [String] {
+                    replyTemplates = Self.normalizedReplyTemplates(templates)
+                    UserDefaults.standard.set(replyTemplates, forKey: "replyTemplates")
+                    applied = true
+                }
+                if applied {
                 settingsStatus = "Galaxy 설정 적용됨"
                 sendSecure(Wire.message("settings_result", [
                     "for": id,
                     "revision": payload["revision"] as? Int ?? 0,
                     "status": "applied"
                 ]))
+                } else {
+                    sendSecure(Wire.message("settings_result", ["for": id, "status": "unsupported"]))
+                }
             } else {
                 sendSecure(Wire.message("settings_result", ["for": id, "status": "unsupported"]))
             }
@@ -421,9 +444,10 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         guard level >= 0 else { batteryPercent = nil; return }
         let percent = Int((level * 100).rounded())
         batteryPercent = percent
+        batteryCharging = WKInterfaceDevice.current().batteryState == .charging
         guard pairing.ready else { return }
         sendSecure(Wire.message("battery", ["level": percent,
-                                               "charging": WKInterfaceDevice.current().batteryState == .charging]))
+                                               "charging": batteryCharging]))
     }
 
     private func refreshBattery() { sendBattery() }
@@ -467,8 +491,18 @@ final class WatchLinkManager: NSObject, ObservableObject, CBCentralManagerDelega
         settingsStatus = "Galaxy에 개인정보 설정 적용 요청 중"
         sendSecure(Wire.message("settings_patch", [
             "revision": Int(Date().timeIntervalSince1970 * 1000),
-            "values": ["hideNotificationContent": hideNotificationContent]
+            "values": [
+                "hideNotificationContent": hideNotificationContent,
+                "replyTemplates": replyTemplates
+            ]
         ], ttlMs: 30_000))
+    }
+
+    private static func normalizedReplyTemplates(_ values: [String]) -> [String] {
+        let cleaned = values.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)) }
+            .filter { !$0.isEmpty }
+        let unique = Array(NSOrderedSet(array: cleaned)) as? [String] ?? []
+        return Array(unique.prefix(3)).isEmpty ? defaultReplyTemplates : Array(unique.prefix(3))
     }
 
     @discardableResult

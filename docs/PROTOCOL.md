@@ -40,7 +40,7 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 
 `payload`에는 Base64 nonce와 ciphertext가 있습니다. GCM tag는 ciphertext의 마지막 16 byte입니다. AAD는 UTF-8 `WatchLink-v1`입니다. 메시지 ID 중복 여부와 timestamp 수명을 복호화 후 검사합니다.
 
-현재 중복 ID set은 프로세스 메모리에 한정됩니다. 앱 재시작 이후의 durable idempotency와 BLE에서 추후 relay로 넘어가는 delivery coordinator는 아직 Android app에 통합되지 않았습니다. Python harness에서 테스트한 cross-path state를 production 기능으로 부르지 않습니다.
+수신 중복 ID ledger는 Android SharedPreferences와 watchOS UserDefaults에 저장합니다. 본문은 보관하지 않고 최대 16,384개 ID와 만료 시각만 둡니다. BLE 재전송은 프로세스 재시작 뒤에도 TTL 안에서 거부합니다. BLE와 relay 사이의 production delivery coordinator는 아직 앱에 통합하지 않았습니다. Python harness의 cross-path 상태를 production 기능으로 부르지 않습니다.
 
 ## 주요 메시지 유형
 
@@ -52,11 +52,19 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 - `camera_command` with `action: shutter`
 - `ping`, `ack`, `result`
 
-`health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `activeCalories`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 운동 경로는 보내지 않습니다.
+`health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `cyclingDistance`, `activeCalories`, `restingHeartRate`, `vo2Max`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 운동 경로는 보내지 않습니다.
 
 Galaxy는 Health Connect insert/delete 완료 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 성공 ACK를 받을 때만 저장합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 새 레코드 전송 범위는 최근 7일이며 버튼으로 시작합니다.
 
-`settings_patch`는 WatchLink 앱의 `hideNotificationContent` 값과 revision을 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달하며 워치에서 오프라인 중 변경한 값은 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
+`settings_patch`는 revision과 `values` object를 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달합니다. 워치에서 개인정보 설정을 오프라인 중 변경했다면 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
+
+`notification`은 선택된 Android 알림의 제목, 본문, 원본 RemoteInput 지원 여부를 보냅니다. 알림의 `EXTRA_PICTURE`가 있고 개인정보 숨김이 꺼져 있으면 `imageJpeg`에 최대 256 px, JPEG 3,000-byte 이하의 Base64 이미지를 선택적으로 담습니다. 이미지가 없거나 크기 한도를 넘으면 텍스트만 보냅니다.
+
+`call_state`에는 Android가 제공하는 `audioRoute` 라벨이 포함됩니다. 이 필드는 관측한 현재 Galaxy 통화 오디오 endpoint를 설명하며 오디오 자체를 워치로 전송하지 않습니다.
+
+`battery`는 워치 배터리 `level`과 선택적 `charging` boolean을 보냅니다. Galaxy 앱은 충전 중이 아닌 워치가 15% 이하일 때 로컬 알림을 한 번 표시하고, 충전이 시작되거나 배터리가 22% 이상으로 오르면 다음 알림을 위해 다시 준비합니다.
+
+`settings_patch`의 `values` object에는 `hideNotificationContent`와 `replyTemplates`를 포함할 수 있습니다. `hideNotificationContent`는 알림 본문·이미지 표시를 제어합니다. `replyTemplates`는 워치 알림 상세에서 사용하는 최대 3개 빠른 답장 문구이며 각 문구는 공백을 정리한 뒤 최대 24자로 제한합니다. 연결 시 Galaxy 저장값을 워치에 전달하고, 워치에서 개인정보 설정을 오프라인 중 변경했다면 다음 링크에서 재전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
 
 `find_phone`은 Galaxy의 알림음 재생 요청이고 `find_watch`는 워치 앱의 notification haptic 요청입니다. 양쪽 모두 API 호출 요청 결과를 표시합니다. 실제 소리·햅틱이 사용자에게 전달됐는지는 기기 설정과 실기기 상태에 따라 별도 확인이 필요합니다.
 

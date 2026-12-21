@@ -1,5 +1,17 @@
 # 빌드 기록
 
+## 2026-12-21 · 09:45 KST · WatchLink 0.6.4
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `./scripts/test.sh` | PASS · exit 0 | Android 32 tests, watchOS/iOS compile, Swift 27 fixtures, Python 11 tests |
+| APK identity | PASS | `dev.watchlink.app` v0.6.4 · versionCode 10 · 44,400,943 bytes |
+| APK SHA-256 | PASS | `c12f37d0273782dbbc954f1b3a8c1a6d3c872fa57bf1d4d5117e661e1815a4ed` |
+| APK signer | PASS | matches public v0.6.3 certificate `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| Galaxy / Apple Watch | NOT_RUN | 현재 Mac에서 Android 실기기와 iPhone 13 mini를 찾지 못함. Watch 미도착 |
+
+답장 템플릿, 알림 이미지, 통화 경로 표시, 충전 상태와 배터리 경고를 추가했습니다. 통화 route는 위치 label만 보여 주며 Galaxy SIM 오디오는 보내지 않습니다.
+
 ## 2026-12-21 · 09:15 KST · WatchLink 0.6.3
 
 | 명령/검사 | 결과 | 범위 |

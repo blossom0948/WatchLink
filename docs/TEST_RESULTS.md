@@ -1,6 +1,24 @@
 # 빌드 및 자동 검증 결과
 
-v0.6.3 Android APK와 watchOS 타깃은 컴파일했습니다. v0.6.3 단위 테스트는 실행하지 않았습니다. 가장 최근 전체 자동 테스트는 v0.6.2에서 통과했습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 수행하지 않았습니다.
+v0.6.4에서 전체 자동 검증을 다시 실행했습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 현재 장치가 Mac에 연결되지 않아 수행할 수 없었습니다.
+
+## v0.6.4 전체 자동 검사
+
+| 검사 | 결과 |
+|---|---|
+| 전체 `./scripts/test.sh` | PASS · exit 0 |
+| Android `:app:assembleDebug` | PASS |
+| Android unit tests | PASS · 32 tests, 0 failures |
+| watchOS generic Simulator build | PASS · compile only |
+| iOS WatchLink test peer generic build | PASS · compile only |
+| Swift protocol smoke | PASS · framing, pairing, restart-safe ID ledger, 27 shared fixtures |
+| Python transport/relay harness | PASS · 11 tests |
+| APK identity | `dev.watchlink.app` · v0.6.4 · versionCode 10 |
+| APK size / SHA-256 | 44,400,943 bytes · `c12f37d0273782dbbc954f1b3a8c1a6d3c872fa57bf1d4d5117e661e1815a4ed` |
+| APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches public v0.6.3 APK |
+| Galaxy/Watch physical test | NOT_RUN · Android 및 실제 iPhone/Watch를 현재 찾지 못함 |
+
+Android 빌드에서 향후 Gradle 10에서 제거 예정인 deprecated-feature warning이 나왔습니다. Xcode generic destination은 OS version metadata warning을 출력했지만 두 compile은 성공했습니다. 에뮬레이터는 실행하지 않았습니다.
 
 ## v0.6.3 빌드 확인
 

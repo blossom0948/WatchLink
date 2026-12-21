@@ -418,7 +418,22 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                 )
                                 LinkRuntime.send("settings_patch", org.json.JSONObject()
                                     .put("revision", System.currentTimeMillis())
-                                    .put("values", org.json.JSONObject().put("hideNotificationContent", hidden)), 30_000)
+                                    .put("values", org.json.JSONObject()
+                                        .put("hideNotificationContent", hidden)
+                                        .put("replyTemplates", org.json.JSONArray(state.replyTemplates))), 30_000)
+                            },
+                            onReplyTemplatesChange = { templates ->
+                                val normalized = ReplyTemplatePolicy.normalize(templates)
+                                prefs.edit().putString("reply_templates", ReplyTemplatePolicy.encode(normalized)).apply()
+                                LinkRuntime.state.value = LinkRuntime.state.value.copy(
+                                    replyTemplates = normalized,
+                                    settingsStatus = if (state.paired) "워치에 답장 문구 적용 대기" else "Galaxy에 저장 · 워치 연결 시 동기화",
+                                )
+                                LinkRuntime.send("settings_patch", org.json.JSONObject()
+                                    .put("revision", System.currentTimeMillis())
+                                    .put("values", org.json.JSONObject()
+                                        .put("hideNotificationContent", state.hideNotificationContent)
+                                        .put("replyTemplates", org.json.JSONArray(normalized))), 30_000)
                             },
                             onHealthPermissions = { healthLauncher.launch(healthPermissions) },
                             onUnpair = { showUnpairConfirmation = true },
@@ -547,7 +562,9 @@ private fun LinkPage(
             }
             Spacer(Modifier.height(2.dp))
             InsetDivider()
-            DetailRow("배터리", state.watchBattery?.let { "$it%" } ?: "—", "▰")
+            DetailRow("배터리", state.watchBattery?.let {
+                "$it%${if (state.watchCharging == true) " · 충전 중" else ""}"
+            } ?: "—", "▰")
             InsetDivider()
             DetailRow("마지막 통신", lastSeen, "↗")
             state.lastResult?.takeIf { it.isNotBlank() }?.let {
@@ -975,8 +992,7 @@ private fun CallPage(
                     modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold)
                 DetailRow("상태", callStateLabel, if (call.state == "ACTIVE") "●" else "○")
-                Text("통화 음성은 Galaxy의 현재 오디오 장치에서 재생됩니다.",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DetailRow("오디오 경로", call.audioRoute, "♫")
                 val actionEnabled = hasPermission && hasAssociation && CallBridge.active != null
                 fun runCallAction(action: String) {
                     callActionStatus = CallBridge.active?.execute(call.id, action)
@@ -1083,6 +1099,7 @@ private fun SettingsPage(
     onCheckUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
     onHideContent: (Boolean) -> Unit,
+    onReplyTemplatesChange: (List<String>) -> Unit,
     onHealthPermissions: () -> Unit,
     onUnpair: () -> Unit,
     diagnosticExportStatus: String,
@@ -1145,6 +1162,28 @@ private fun SettingsPage(
         Spacer(Modifier.height(7.dp))
         Text(state.settingsStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    var replyDraft by remember(state.replyTemplates) { mutableStateOf(state.replyTemplates.joinToString("\n")) }
+    GroupCard {
+        SectionLabel("워치 빠른 답장")
+        OutlinedTextField(
+            value = replyDraft,
+            onValueChange = { replyDraft = it.take(120) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("한 줄에 답장 하나") },
+            minLines = 3,
+            maxLines = 3,
+            shape = RoundedCornerShape(16.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text("최대 3개, 각 문구는 24자까지 워치 알림 답장에 표시합니다.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { onReplyTemplatesChange(ReplyTemplatePolicy.normalize(replyDraft.lines())) },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(15.dp),
+        ) { Text("답장 문구 저장") }
+    }
     GroupCard {
         SectionLabel("권한과 연결")
         DetailRow("WatchLink BLE", if (state.paired) "연결됨" else state.status, if (state.paired) "✓" else "○")
@@ -1172,7 +1211,9 @@ private fun SettingsPage(
         InsetDivider()
         DetailRow("WatchLink BLE", if (state.paired) "연결됨" else "연결 안 됨", "◌")
         InsetDivider()
-        DetailRow("워치 배터리", state.watchBattery?.let { "$it%" } ?: "—", "▰")
+        DetailRow("워치 배터리", state.watchBattery?.let {
+            "$it%${if (state.watchCharging == true) " · 충전 중" else ""}"
+        } ?: "—", "▰")
         InsetDivider()
         DetailRow("마지막 통신", lastSeen, "↗")
         Spacer(Modifier.height(10.dp))

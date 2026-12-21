@@ -11,8 +11,12 @@
 | Apple 최초 설정/재설정 | REQUIRES_IPHONE | PUBLIC_API | Apple 공식 iPhone 경로 유지. 독립 초기화 성공 미주장 |
 | Apple Watch 시스템 설정 제어 | BLOCKED | BLOCKED | 공개 앱 API로 밝기·집중 모드·Wi-Fi·페어링·초기화 변경 불가. WatchLink 자체 설정만 변경 |
 | Android notification listener/RemoteInput | 권한 및 원본 action 필요 | PUBLIC_API | 선택 앱에 대해 실제 기기 확인 필요. 모든 앱의 답장 보장 불가 |
+| 알림 이미지 전달 | 알림 picture extra와 개인정보 허용 조건 | PUBLIC_API | 최대 256 px, JPEG 3,000 byte 이하로만 보냄. 실기기 알림 표시는 미검증 |
+| Watch 빠른 답장 편집 | WatchLink settings protocol | REPOSITORY_SAMPLE | Galaxy에서 최대 3개, 각각 최대 24자로 편집해 워치에 동기화. RemoteInput action 필요하며 실기기 미검증 |
 | 통화 수락·거절·종료 | `MANAGE_ONGOING_CALLS` 및 association 조건 | PUBLIC_API | API 권한 상태만으로 실제 Watch 제어를 보장하지 않음 |
 | Galaxy 통화 상태 앱 화면 | CallBridge가 전달한 상태 | PUBLIC_API | 현재 통화의 이름 또는 마스킹 번호와 수락·거절·종료 요청을 표시. 실기기 통화 검증 전 |
+| 통화 오디오 endpoint 표시 | Android `InCallService` endpoint/audio state | PUBLIC_API | Galaxy의 endpoint 유형을 앱과 워치에 표시. 오디오 전달은 하지 않으며 실제 SIM call 미검증 |
+| 워치 배터리 충전 상태 및 저전력 알림 | Watch battery API와 Galaxy local notification | PUBLIC_API | 충전 상태 전달과 15% 이하 단발 알림을 구현. 알림 권한과 실기기 이벤트는 미검증 |
 | Watch 발신 요청 | Android 알림·dial intent 필요 | PUBLIC_API | Galaxy에서 알림을 누르고 사용자가 번호/SIM을 확인해야 함. 앱이 자동 발신하지 않음 |
 | Watch에서 Galaxy SIM 양방향 오디오 | BLOCKED | BLOCKED | 현재 GATT 프로토콜에는 HFP 오디오가 없고 watchOS 앱으로 Galaxy SIM audio route를 만드는 공개 경로가 없음 |
 | Health Connect 걸음·심박·거리·활동 칼로리·SpO₂·수면·운동·안정 시 심박·VO₂ max 읽기/쓰기 | provider와 항목별 권한 필요 | PUBLIC_API | Android 오늘 화면에서 아홉 record class를 권한별 읽음. Samsung Health UI 반영 미확인 |

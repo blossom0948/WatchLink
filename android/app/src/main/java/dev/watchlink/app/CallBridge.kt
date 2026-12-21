@@ -1,8 +1,12 @@
 package dev.watchlink.app
 
 import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
 import android.telecom.InCallService
 import android.telecom.VideoProfile
+import android.os.Build
+import androidx.annotation.RequiresApi
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -44,6 +48,18 @@ class CallBridge : InCallService() {
         super.onCallRemoved(call)
     }
 
+    @Suppress("DEPRECATION")
+    override fun onCallAudioStateChanged(audioState: CallAudioState) {
+        super.onCallAudioStateChanged(audioState)
+        calls.forEach { (id, call) -> sendState(id, call) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+        super.onCallEndpointChanged(callEndpoint)
+        calls.forEach { (id, call) -> sendState(id, call) }
+    }
+
     private fun sendState(id: String, call: Call) {
         val state = when (call.state) {
             Call.STATE_RINGING -> "RINGING"
@@ -60,6 +76,7 @@ class CallBridge : InCallService() {
             state = state,
             displayName = call.details.callerDisplayName?.toString()?.take(60).orEmpty(),
             maskedNumber = masked,
+            audioRoute = currentAudioRoute(),
         )
         LinkRuntime.activeCalls.value = LinkRuntime.activeCalls.value
             .filterNot { it.id == id } + snapshot
@@ -67,8 +84,31 @@ class CallBridge : InCallService() {
             .put("callId", id).put("state", state)
             .put("name", snapshot.displayName)
             .put("maskedNumber", masked)
-            .put("audio", "Galaxy에서 통화"), 30_000)
+            .put("audioRoute", snapshot.audioRoute), 30_000)
     }
+
+    @Suppress("DEPRECATION")
+    private fun currentAudioRoute(): String = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val endpoint = currentCallEndpoint
+            when (endpoint.endpointType) {
+                CallEndpoint.TYPE_EARPIECE -> "휴대전화 수화부"
+                CallEndpoint.TYPE_BLUETOOTH -> "Bluetooth 장치"
+                CallEndpoint.TYPE_WIRED_HEADSET -> "유선 이어폰"
+                CallEndpoint.TYPE_SPEAKER -> "스피커"
+                CallEndpoint.TYPE_STREAMING -> "오디오 스트리밍"
+                else -> "확인 중"
+            }
+        } else {
+            when (callAudioState.route) {
+                CallAudioState.ROUTE_EARPIECE -> "휴대전화 수화부"
+                CallAudioState.ROUTE_BLUETOOTH -> "Bluetooth 장치"
+                CallAudioState.ROUTE_WIRED_HEADSET -> "유선 이어폰"
+                CallAudioState.ROUTE_SPEAKER -> "스피커"
+                else -> "확인 중"
+            }
+        }
+    }.getOrDefault("확인 중")
 
     fun execute(id: String, action: String): String {
         val call = calls[id] ?: return "통화 종료 또는 식별자 오류"

@@ -4,11 +4,15 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.graphics.Bitmap
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Base64
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 class NotificationBridge : NotificationListenerService() {
     companion object { @Volatile var active: NotificationBridge? = null }
@@ -47,13 +51,42 @@ class NotificationBridge : NotificationListenerService() {
         if (title.isBlank() && body.isBlank()) return
         val actions = sbn.notification.actions.orEmpty()
         val canReply = actions.any { it.remoteInputs?.isNotEmpty() == true }
-        LinkRuntime.send("notification", JSONObject()
+        val payload = JSONObject()
             .put("key", sbn.key)
             .put("package", sbn.packageName)
             .put("title", title)
             .put("body", body.take(1000))
             .put("postedAt", sbn.postTime)
-            .put("canReply", canReply))
+            .put("canReply", canReply)
+        if (!hideContent) notificationImageJpeg(sbn.notification)?.let { payload.put("imageJpeg", it) }
+        LinkRuntime.send("notification", payload)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun notificationImageJpeg(notification: Notification): String? {
+        val extras = notification.extras
+        val image = if (Build.VERSION.SDK_INT >= 33) {
+            extras.getParcelable(Notification.EXTRA_PICTURE, Bitmap::class.java)
+        } else {
+            extras.getParcelable(Notification.EXTRA_PICTURE) as? Bitmap
+        } ?: return null
+        val longestSide = maxOf(image.width, image.height)
+        val scaled = if (longestSide > 256) {
+            val scale = 256f / longestSide
+            Bitmap.createScaledBitmap(image, (image.width * scale).toInt().coerceAtLeast(1),
+                (image.height * scale).toInt().coerceAtLeast(1), true)
+        } else image
+        return try {
+            val output = ByteArrayOutputStream()
+            for (quality in listOf(58, 45, 32)) {
+                output.reset()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                if (output.size() <= 3_000) return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            }
+            null
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
     }
 
     fun reply(key: String, text: String): String {
