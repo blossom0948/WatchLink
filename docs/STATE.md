@@ -14,10 +14,10 @@
 | 양방향 기기 찾기 | 예 | Galaxy는 워치 햅틱 요청, 워치는 Galaxy 알림음 요청. OEM·실제 워치 결과 미검증 |
 | 선택 앱 알림과 삭제 전달 | 예 | 앱 검색·아이콘 표시·민감 앱 제외를 구현. Android 실알림과 워치 전달 미검증 |
 | RemoteInput 답장, 알림 미루기 | 예 | 원본 action 실행 및 알림 미루기 구현. WatchLink 자체 RemoteInput 테스트 알림 추가. 실기기 답장 미검증 |
-| Android 통화 상태와 버튼 요청 | 예 | Companion 등록과 실제 SIM 통화 미검증 |
+| Android 통화 상태와 버튼 요청 | 예 | Galaxy에 현재 통화 상태와 앱 내 수락·거절·종료 버튼 추가. Companion 권한과 실제 SIM 통화 미검증 |
 | HealthKit 증분 변경·삭제와 Health Connect ACK 기반 저장 | 예 | 양쪽 앱 빌드. 실제 HealthKit 기록과 Samsung Health UI는 미검증 |
-| HealthKit 걸음·심박·거리·활동 칼로리·SpO₂·수면·운동 전송 | 예 | 7 record type 코드 빌드. 실제 센서 데이터와 권한은 미검증 |
-| Health Connect 오늘 7종류 기록 읽기 | 예 | 권한별 조회 코드 빌드. provider 데이터는 미검증 |
+| HealthKit 걸음·심박·걷기·달리기 거리·자전거 거리·활동 칼로리·SpO₂·수면·운동·안정 시 심박·VO₂ max 전송 | 예 | 10개 HealthKit 항목을 9개 Health Connect record class로 전송. 변경 시 `clientRecordVersion` 증가 코드 작성. 실제 센서 데이터와 권한은 미검증 |
+| Health Connect 오늘 기록과 최근 30일 VO₂ max 읽기 | 예 | 9종류 권한별 조회 코드 작성. provider 데이터는 미검증 |
 | 다음 7일 캘린더 제목·시간 공유 | 예 | Android 권한 요청, 일정 조회, BLE snapshot, 워치 목록 및 ACK 코드 빌드. 실기기 미검증 |
 | 도시 검색과 현재 날씨 공유 | 예 | Open-Meteo 요청, 저장 도시 갱신, BLE snapshot, 워치 화면 및 ACK 빌드. 네트워크 실기기 미검증 |
 | 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
@@ -25,7 +25,9 @@
 | 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
 | Apple Watch 앱 참고 Android 화면 | 예 | grouped list, 짧은 상태 문구, 유리형 탭, 페이지 전환 애니메이션. 에뮬레이터 홈 캡처 확인. 실기기 UX 미검증 |
 | 개인정보 제외 진단 내보내기 | 예 | SAF 문서 저장으로 OS·권한·연결 요약을 저장. 알림 본문·연락처·건강 기록·키 제외 |
+| Watch 앱 빠른 답장 | 예 | '확인했어요', '곧 갈게요', '고마워요' preset. 원본 알림 RemoteInput action 필요 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
+| 외장 USB 진단 | 예 | 설정에서 USB Host 지원, vendor/product ID, interface count를 읽기 전용으로 검색. dongle firmware 및 Apple Watch 설정은 실행하지 않음 |
 | 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
 | APNs 중계, 원격 서버 | 아니요 | Apple push 권한·credential과 TLS server가 없어 local stub만 존재 |
 | BLE/relay 전달 전환 | 아니요 | real relay는 APNs 자격 증명과 공개 TLS 서버가 없어 앱에 연결하지 않음. 테스트 전송기만 존재 |

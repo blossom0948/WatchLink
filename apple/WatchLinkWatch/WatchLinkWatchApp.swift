@@ -126,6 +126,12 @@ private struct NotificationDetail: View {
             Text(link.hideNotificationContent ? "알림 내용 가림" : note.title).font(.headline)
             if !link.hideNotificationContent { Text(note.body) }
             if note.canReply {
+                Section("빠른 답장") {
+                    ForEach(["확인했어요", "곧 갈게요", "고마워요"], id: \.self) { reply in
+                        Button(reply) { link.reply(to: note.id, text: reply) }
+                            .disabled(!link.isPaired)
+                    }
+                }
                 TextField("답장 받아쓰기 또는 입력", text: $replyText)
                 Button("답장 보내기") { link.reply(to: note.id, text: replyText); replyText = "" }
                     .disabled(replyText.isEmpty || !link.isPaired)
@@ -184,7 +190,7 @@ private struct HealthView: View {
                 syncing = true
                 HealthSync.sync(link: link) { syncing = false }
             }.disabled(syncing || !link.isPaired)
-            Text("최근 7일 · 건강 7개 항목 · 양쪽 기기의 권한 필요")
+            Text("최근 7일 · HealthKit 10개 항목 · 양쪽 기기의 권한 필요")
                 .font(.caption)
         }.navigationTitle("건강")
     }

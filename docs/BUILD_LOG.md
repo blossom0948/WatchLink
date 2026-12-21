@@ -1,5 +1,19 @@
 # 빌드 기록
 
+## 2026-12-21 · 09:15 KST · WatchLink 0.6.3
+
+| 명령/검사 | 결과 | 범위 |
+|---|---|---|
+| `cd android && ./gradlew --no-daemon :app:assembleDebug --console=plain` | PASS · exit 0 | Android v0.6.3 compile 및 debug APK 생성 |
+| `xcodebuild -project apple/WatchLink.xcodeproj -scheme WatchLinkWatch -configuration Debug -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build -quiet` | PASS · exit 0 | Watch app compile only |
+| APK identity | PASS | `dev.watchlink.app` v0.6.3 · versionCode 9 · 44,346,187 bytes |
+| APK SHA-256 | PASS | `417348aef8b82ab2a7d7e885580844930909b12a3c335e4f0680edc5d55bca76` |
+| APK signer | PASS | matches previous certificate `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| Android unit tests | NOT_RUN | 이번 작업에서 test suite 실행 안 함 |
+| Galaxy ↔ Series 7 GPS, SIM 통화, USB dongle | NOT_RUN | 실제 기기 동작 미검증 |
+
+통화 화면, HealthKit cycling distance와 변경 version, USB read-only diagnosis를 추가했습니다. Gradle deprecation과 watchOS generic destination metadata warning은 나왔지만 빌드는 통과했습니다.
+
 ## 2026-12-21 · 00:40 KST
 
 | 명령/검사 | 결과 | 범위 |

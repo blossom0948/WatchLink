@@ -11,8 +11,8 @@ android {
         applicationId = "dev.watchlink.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.6.2"
+        versionCode = 9
+        versionName = "0.6.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

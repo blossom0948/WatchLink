@@ -36,7 +36,14 @@ enum HealthSync {
             HKObjectType.quantityType(forIdentifier: .stepCount).map { QuantitySpec(type: $0, kind: "steps", unit: .count(), scale: 1) },
             HKObjectType.quantityType(forIdentifier: .heartRate).map { QuantitySpec(type: $0, kind: "heartRate", unit: .count().unitDivided(by: .minute()), scale: 1) },
             HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning).map { QuantitySpec(type: $0, kind: "distance", unit: .meter(), scale: 1) },
+            HKObjectType.quantityType(forIdentifier: .distanceCycling).map { QuantitySpec(type: $0, kind: "cyclingDistance", unit: .meter(), scale: 1) },
             HKObjectType.quantityType(forIdentifier: .activeEnergyBurned).map { QuantitySpec(type: $0, kind: "activeCalories", unit: .kilocalorie(), scale: 1) },
+            HKObjectType.quantityType(forIdentifier: .restingHeartRate).map { QuantitySpec(type: $0, kind: "restingHeartRate", unit: .count().unitDivided(by: .minute()), scale: 1) },
+            HKObjectType.quantityType(forIdentifier: .vo2Max).map {
+                let kilogramMinutes = HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute())
+                return QuantitySpec(type: $0, kind: "vo2Max",
+                                    unit: HKUnit.literUnit(with: .milli).unitDivided(by: kilogramMinutes), scale: 1)
+            },
             // HealthKit percentage quantities are fractions from 0.0 to 1.0.
             HKObjectType.quantityType(forIdentifier: .oxygenSaturation).map { QuantitySpec(type: $0, kind: "oxygenSaturation", unit: .percent(), scale: 100) },
         ].compactMap { $0 }
@@ -106,7 +113,8 @@ enum HealthSync {
                                 "value": quantity.quantity.doubleValue(for: spec.unit) * spec.scale,
                                 "sourceName": quantity.sourceRevision.source.name,
                                 "deviceModel": quantity.device?.model ?? "unknown",
-                                "manufacturer": quantity.device?.manufacturer ?? "unknown"
+                                "manufacturer": quantity.device?.manufacturer ?? "unknown",
+                                "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
                             ], ttlMs: 604_800_000))
                         }
                         messages += (deleted ?? []).map {
@@ -150,7 +158,8 @@ enum HealthSync {
                                 "endOffsetSeconds": TimeZone.current.secondsFromGMT(for: category.endDate),
                                 "sourceName": category.sourceRevision.source.name,
                                 "deviceModel": category.device?.model ?? "unknown",
-                                "manufacturer": category.device?.manufacturer ?? "unknown"
+                                "manufacturer": category.device?.manufacturer ?? "unknown",
+                                "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
                             ], ttlMs: 604_800_000))
                         }
                         messages += (deleted ?? []).map {
@@ -193,7 +202,8 @@ enum HealthSync {
                             "endOffsetSeconds": TimeZone.current.secondsFromGMT(for: workout.endDate),
                             "sourceName": workout.sourceRevision.source.name,
                             "deviceModel": workout.device?.model ?? "unknown",
-                            "manufacturer": workout.device?.manufacturer ?? "unknown"
+                            "manufacturer": workout.device?.manufacturer ?? "unknown",
+                            "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
                         ], ttlMs: 604_800_000))
                     }
                     messages += (deleted ?? []).map {

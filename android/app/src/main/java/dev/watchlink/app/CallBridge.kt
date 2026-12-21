@@ -14,7 +14,11 @@ class CallBridge : InCallService() {
     private val callbacks = ConcurrentHashMap<String, Call.Callback>()
 
     override fun onCreate() { super.onCreate(); active = this }
-    override fun onDestroy() { active = null; super.onDestroy() }
+    override fun onDestroy() {
+        active = null
+        LinkRuntime.activeCalls.value = emptyList()
+        super.onDestroy()
+    }
 
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
@@ -34,6 +38,7 @@ class CallBridge : InCallService() {
         if (id != null) {
             callbacks.remove(id)?.let(call::unregisterCallback)
             calls.remove(id)
+            LinkRuntime.activeCalls.value = LinkRuntime.activeCalls.value.filterNot { it.id == id }
             LinkRuntime.send("call_state", JSONObject().put("callId", id).put("state", "DISCONNECTED"), 30_000)
         }
         super.onCallRemoved(call)
@@ -50,9 +55,17 @@ class CallBridge : InCallService() {
         }
         val number = call.details.handle?.schemeSpecificPart.orEmpty()
         val masked = if (number.length > 4) "••••${number.takeLast(4)}" else "비공개 번호"
+        val snapshot = ActiveCallSnapshot(
+            id = id,
+            state = state,
+            displayName = call.details.callerDisplayName?.toString()?.take(60).orEmpty(),
+            maskedNumber = masked,
+        )
+        LinkRuntime.activeCalls.value = LinkRuntime.activeCalls.value
+            .filterNot { it.id == id } + snapshot
         LinkRuntime.send("call_state", JSONObject()
             .put("callId", id).put("state", state)
-            .put("name", call.details.callerDisplayName?.take(60) ?: "")
+            .put("name", snapshot.displayName)
             .put("maskedNumber", masked)
             .put("audio", "Galaxy에서 통화"), 30_000)
     }

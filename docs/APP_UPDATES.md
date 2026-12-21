@@ -12,12 +12,12 @@
 ## Release 형식
 
 1. `android/app/build.gradle.kts`에서 `versionName`과 `versionCode`를 모두 증가시킵니다.
-2. tag를 `v0.6.3`처럼 안정 버전으로 만듭니다. 사전 공개 버전은 latest Release 조회에서 사용하지 않습니다.
+2. tag를 `v0.6.4`처럼 안정 버전으로 만듭니다. 사전 공개 버전은 latest Release 조회에서 사용하지 않습니다.
 3. APK asset 이름을 정확히 `WatchLink-android.apk`로 지정해 공개 GitHub Release에 첨부합니다.
 4. Release API의 `browser_download_url`, `size`, `digest`를 앱이 확인합니다.
 5. APK는 최초 설치본과 동일한 서명 인증서로 빌드합니다. 다른 서명은 설치 전에 거부합니다.
 
-공개 원격 저장소는 [`blossom0948/WatchLink`](https://github.com/blossom0948/WatchLink)이며 앱의 owner/repository 설정을 채웠습니다. [v0.6.2 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.2)에 `WatchLink-android.apk`를 게시했습니다. APK 다운로드는 GitHub Release CDN 캐시를 피해 `?download=1`을 붙여 요청합니다. Galaxy PackageInstaller 화면은 실제 기기 미연결로 확인하지 못했습니다.
+공개 원격 저장소는 [`blossom0948/WatchLink`](https://github.com/blossom0948/WatchLink)이며 앱의 owner/repository 설정을 채웠습니다. [v0.6.3 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.3)에 `WatchLink-android.apk`를 게시했습니다. APK 다운로드는 GitHub Release CDN 캐시를 피해 `?download=1`을 붙여 요청합니다. Galaxy PackageInstaller 화면은 실제 기기 미연결로 확인하지 못했습니다.
 
 현재 생성된 APK는 Android debug keystore 서명입니다. 이 Mac에서 후속 APK를 계속 만들면 기본 debug keystore가 유지되는 한 같은 서명으로 업데이트할 수 있습니다. 다른 Mac이나 GitHub Actions에서 빌드할 때 기본 debug keystore는 달라집니다. 그 경로를 쓰려면 별도 release keystore를 안전하게 보관하고 빌드 시스템에 비밀값으로 제공해야 합니다. 서명 키를 저장소나 APK와 함께 공개하면 안 됩니다.
 

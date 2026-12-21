@@ -10,6 +10,8 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Length
@@ -56,10 +58,13 @@ class HealthWriter(private val context: Context) {
                 "steps" -> client.deleteRecords(StepsRecord::class, emptyList(), listOf(clientId))
                 "heartRate" -> client.deleteRecords(HeartRateRecord::class, emptyList(), listOf(clientId))
                 "distance" -> client.deleteRecords(DistanceRecord::class, emptyList(), listOf(clientId))
+                "cyclingDistance" -> client.deleteRecords(DistanceRecord::class, emptyList(), listOf(clientId))
                 "activeCalories" -> client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf(clientId))
                 "oxygenSaturation" -> client.deleteRecords(OxygenSaturationRecord::class, emptyList(), listOf(clientId))
                 "sleepSession" -> client.deleteRecords(SleepSessionRecord::class, emptyList(), listOf(clientId))
                 "workout" -> client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(clientId))
+                "restingHeartRate" -> client.deleteRecords(RestingHeartRateRecord::class, emptyList(), listOf(clientId))
+                "vo2Max" -> client.deleteRecords(Vo2MaxRecord::class, emptyList(), listOf(clientId))
                 else -> return "건강 항목 미지원"
             }
             return "Health Connect에서 WatchLink 기록 삭제됨"
@@ -77,7 +82,8 @@ class HealthWriter(private val context: Context) {
         val manufacturer = payload.optString("manufacturer", "unknown").take(80)
         val device = Device(type = if (model.contains("Watch", true)) Device.TYPE_WATCH else Device.TYPE_UNKNOWN,
             manufacturer = manufacturer, model = model)
-        val metadata = Metadata.unknownRecordingMethod(clientRecordId = "watchlink-$id", clientRecordVersion = 1,
+        val recordVersion = payload.optLong("recordVersion", 1L).coerceAtLeast(1L)
+        val metadata = Metadata.unknownRecordingMethod(clientRecordId = "watchlink-$id", clientRecordVersion = recordVersion,
             device = device)
         val start = Instant.ofEpochMilli(startMs)
         val end = Instant.ofEpochMilli(maxOf(startMs + 1, endMs))
@@ -97,6 +103,10 @@ class HealthWriter(private val context: Context) {
             }
             "distance" -> {
                 if (value !in 0.01..100_000.0) return "거리 범위 오류"
+                client.insertRecords(listOf(DistanceRecord(start, startZone, end, endZone, Length.meters(value), metadata)))
+            }
+            "cyclingDistance" -> {
+                if (value !in 0.01..100_000.0) return "자전거 거리 범위 오류"
                 client.insertRecords(listOf(DistanceRecord(start, startZone, end, endZone, Length.meters(value), metadata)))
             }
             "activeCalories" -> {
@@ -121,14 +131,37 @@ class HealthWriter(private val context: Context) {
                 client.insertRecords(listOf(ExerciseSessionRecord(start, startZone, end, endZone,
                     metadata, exerciseType, title)))
             }
+            "restingHeartRate" -> {
+                val bpm = value.toLong()
+                if (bpm !in 1..300) return "안정 시 심박 범위 오류"
+                client.insertRecords(listOf(RestingHeartRateRecord(
+                    time = start,
+                    zoneOffset = startZone,
+                    beatsPerMinute = bpm,
+                    metadata = metadata,
+                )))
+            }
+            "vo2Max" -> {
+                if (value !in 5.0..100.0) return "VO₂ max 범위 오류"
+                client.insertRecords(listOf(Vo2MaxRecord(
+                    time = start,
+                    zoneOffset = startZone,
+                    metadata = metadata,
+                    vo2MillilitersPerMinuteKilogram = value,
+                    measurementMethod = Vo2MaxRecord.MEASUREMENT_METHOD_OTHER,
+                )))
+            }
         }
         val label = when (kind) {
             "steps" -> "걸음"
             "heartRate" -> "심박"
             "distance" -> "거리"
+            "cyclingDistance" -> "자전거 거리"
             "oxygenSaturation" -> "혈중 산소"
             "sleepSession" -> "수면"
             "workout" -> "운동"
+            "restingHeartRate" -> "안정 시 심박"
+            "vo2Max" -> "VO₂ max"
             else -> "활동 칼로리"
         }
         return "Health Connect에 $label 기록됨 · Samsung Health 표시 미확인"
@@ -138,10 +171,13 @@ class HealthWriter(private val context: Context) {
         "steps" -> HealthPermission.getWritePermission(StepsRecord::class)
         "heartRate" -> HealthPermission.getWritePermission(HeartRateRecord::class)
         "distance" -> HealthPermission.getWritePermission(DistanceRecord::class)
+        "cyclingDistance" -> HealthPermission.getWritePermission(DistanceRecord::class)
         "activeCalories" -> HealthPermission.getWritePermission(ActiveCaloriesBurnedRecord::class)
         "oxygenSaturation" -> HealthPermission.getWritePermission(OxygenSaturationRecord::class)
         "sleepSession" -> HealthPermission.getWritePermission(SleepSessionRecord::class)
         "workout" -> HealthPermission.getWritePermission(ExerciseSessionRecord::class)
+        "restingHeartRate" -> HealthPermission.getWritePermission(RestingHeartRateRecord::class)
+        "vo2Max" -> HealthPermission.getWritePermission(Vo2MaxRecord::class)
         else -> null
     }
 }

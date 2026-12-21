@@ -47,9 +47,17 @@ data class LinkState(
     val settingsStatus: String = "앱 설정 동기화 대기",
 )
 
+data class ActiveCallSnapshot(
+    val id: String,
+    val state: String,
+    val displayName: String,
+    val maskedNumber: String,
+)
+
 object LinkRuntime {
     val state = MutableStateFlow(LinkState())
     val observedPackages = MutableStateFlow<Set<String>>(emptySet())
+    val activeCalls = MutableStateFlow<List<ActiveCallSnapshot>>(emptyList())
     data class CameraShutterRequest(val messageId: String)
     val cameraShutterRequests = MutableSharedFlow<CameraShutterRequest>(extraBufferCapacity = 8)
     @Volatile var cameraPageActive: Boolean = false

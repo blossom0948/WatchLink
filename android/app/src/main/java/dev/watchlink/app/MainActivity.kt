@@ -75,6 +75,8 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,6 +146,7 @@ private data class AppUpdateUiState(
 private fun WatchLinkScreen(activity: MainActivity) {
     val state by LinkRuntime.state.collectAsState()
     val observed by LinkRuntime.observedPackages.collectAsState()
+    val activeCalls by LinkRuntime.activeCalls.collectAsState()
     val prefs = remember { activity.getSharedPreferences("watchlink_settings", Context.MODE_PRIVATE) }
     var allowed by remember { mutableStateOf(prefs.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()) }
     var tab by remember { mutableStateOf(MainTab.Link) }
@@ -193,6 +196,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
         HealthPermission.getReadPermission(OxygenSaturationRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(RestingHeartRateRecord::class),
+        HealthPermission.getReadPermission(Vo2MaxRecord::class),
         HealthPermission.getWritePermission(StepsRecord::class),
         HealthPermission.getWritePermission(HeartRateRecord::class),
         HealthPermission.getWritePermission(DistanceRecord::class),
@@ -200,9 +205,11 @@ private fun WatchLinkScreen(activity: MainActivity) {
         HealthPermission.getWritePermission(OxygenSaturationRecord::class),
         HealthPermission.getWritePermission(SleepSessionRecord::class),
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
+        HealthPermission.getWritePermission(RestingHeartRateRecord::class),
+        HealthPermission.getWritePermission(Vo2MaxRecord::class),
     ) }
     val healthLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        healthPermissionStatus = if (granted.containsAll(healthPermissions)) "건강 7개 항목의 읽기·쓰기 권한이 허용되었습니다."
+        healthPermissionStatus = if (granted.containsAll(healthPermissions)) "건강 9개 항목의 읽기·쓰기 권한이 허용되었습니다."
         else "허용된 건강 항목만 사용할 수 있습니다."
         scope.launch { healthSummary = HealthReader(activity).readToday() }
     }
@@ -340,6 +347,7 @@ private fun WatchLinkScreen(activity: MainActivity) {
                             hasPermission = hasCallPermission,
                             hasAssociation = hasAssociation,
                             message = associationMessage,
+                            activeCalls = activeCalls,
                             onAssociate = {
                                 if (Build.VERSION.SDK_INT >= 31) {
                                     try {
@@ -347,11 +355,13 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                             associationMessage = "이미 Android 동반 기기가 등록되어 있습니다."
                                             return@CallPage
                                         }
-                                        val request = AssociationRequest.Builder()
+                                        val associationRequestBuilder = AssociationRequest.Builder()
                                             .addDeviceFilter(BluetoothDeviceFilter.Builder().setNamePattern(Pattern.compile(".*")).build())
                                             .setDeviceProfile(AssociationRequest.DEVICE_PROFILE_WATCH)
-                                            .setDisplayName("WatchLink Apple Watch")
-                                            .build()
+                                        if (Build.VERSION.SDK_INT >= 33) {
+                                            associationRequestBuilder.setDisplayName("WatchLink Apple Watch")
+                                        }
+                                        val request = associationRequestBuilder.build()
                                         companionManager.associate(request, activity.mainExecutor, object : CompanionDeviceManager.Callback() {
                                             override fun onAssociationPending(sender: IntentSender) {
                                                 associationLauncher.launch(IntentSenderRequest.Builder(sender).build())
@@ -704,7 +714,7 @@ private fun DiscoverPage(onNavigate: (MainTab) -> Unit) {
             InsetDivider()
             FeatureStateRow("알림 답장", "원본 앱 지원 시", true)
             InsetDivider()
-            FeatureStateRow("건강 동기화", "7개 기록 종류", true)
+            FeatureStateRow("건강 동기화", "10개 HealthKit 항목", true)
             InsetDivider()
             FeatureStateRow("음악·기기 찾기", "앱 연결 기능", true)
             InsetDivider()
@@ -911,9 +921,11 @@ private fun CallPage(
     hasPermission: Boolean,
     hasAssociation: Boolean,
     message: String,
+    activeCalls: List<ActiveCallSnapshot>,
     onAssociate: () -> Unit,
     onDisassociate: () -> Unit,
 ) {
+    var callActionStatus by remember { mutableStateOf("") }
     GroupCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
@@ -941,6 +953,53 @@ private fun CallPage(
         if (message.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    GroupCard {
+        SectionLabel("현재 통화")
+        if (activeCalls.isEmpty()) {
+            Text("진행 중인 통화가 없습니다.", modifier = Modifier.padding(vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            activeCalls.forEachIndexed { index, call ->
+                if (index > 0) InsetDivider()
+                val callStateLabel = when (call.state) {
+                    "RINGING" -> "수신 중"
+                    "DIALING" -> "발신 중"
+                    "ACTIVE" -> "통화 중"
+                    "HOLDING" -> "보류"
+                    "DISCONNECTED" -> "종료됨"
+                    else -> "상태 확인 중"
+                }
+                Text(call.displayName.ifBlank { call.maskedNumber },
+                    modifier = Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                DetailRow("상태", callStateLabel, if (call.state == "ACTIVE") "●" else "○")
+                Text("통화 음성은 Galaxy의 현재 오디오 장치에서 재생됩니다.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val actionEnabled = hasPermission && hasAssociation && CallBridge.active != null
+                fun runCallAction(action: String) {
+                    callActionStatus = CallBridge.active?.execute(call.id, action)
+                        ?: "Telecom 통화 연결을 사용할 수 없습니다."
+                }
+                when (call.state) {
+                    "RINGING" -> Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { runCallAction("answer") }, enabled = actionEnabled,
+                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("수락") }
+                        OutlinedButton(onClick = { runCallAction("reject") }, enabled = actionEnabled,
+                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("거절") }
+                    }
+                    "ACTIVE", "DIALING", "HOLDING" -> OutlinedButton(
+                        onClick = { runCallAction("hangup") }, enabled = actionEnabled,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp),
+                    ) { Text("통화 종료") }
+                }
+            }
+        }
+        if (callActionStatus.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(callActionStatus, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     GroupCard {
@@ -980,6 +1039,13 @@ private fun HealthPage(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HealthMetric("이동 거리", summary.distanceMeters?.let { String.format(java.util.Locale.getDefault(), "%.1f km", it / 1000.0) } ?: "—", Modifier.weight(1f))
             HealthMetric("활동 칼로리", summary.activeCaloriesKcal?.let { "${it.toLong()} kcal" } ?: "—", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HealthMetric("안정 시 심박", summary.restingHeartRate?.let { "$it bpm" } ?: "—", Modifier.weight(1f))
+            HealthMetric("VO₂ max · 30일", summary.latestVo2Max?.let {
+                String.format(java.util.Locale.getDefault(), "%.1f", it) + " ml/kg/min"
+            } ?: "—", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1024,6 +1090,7 @@ private fun SettingsPage(
 ) {
     val notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName)
     val healthAvailable = HealthConnectClient.getSdkStatus(activity) == HealthConnectClient.SDK_AVAILABLE
+    var usbSnapshot by remember(activity) { mutableStateOf(UsbHostDiagnostics.inspect(activity)) }
     val lastSeen = state.lastSeen?.let {
         DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))
     } ?: "없음"
@@ -1118,6 +1185,39 @@ private fun SettingsPage(
             Text(diagnosticExportStatus, style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+    GroupCard {
+        SectionLabel("외장 USB 연구 진단")
+        DetailRow("USB Host", if (usbSnapshot.hostSupported) "지원" else "미지원", if (usbSnapshot.hostSupported) "✓" else "—")
+        InsetDivider()
+        DetailRow("연결된 장치", usbSnapshot.devices.size.toString(), "⌁")
+        Spacer(Modifier.height(8.dp))
+        if (!usbSnapshot.hostSupported) {
+            Text("이 Galaxy의 Android 시스템에서 USB Host 기능을 확인하지 못했습니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (usbSnapshot.devices.isEmpty()) {
+            Text("USB 장치가 연결되지 않았습니다. 장치를 연결한 뒤 다시 검색하세요.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            usbSnapshot.devices.forEachIndexed { index, device ->
+                if (index > 0) InsetDivider()
+                Text(device.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    "${device.vendorId.toString(16).padStart(4, '0').uppercase()}:${device.productId.toString(16).padStart(4, '0').uppercase()} · 인터페이스 ${device.interfaceCount}개 · 클래스 ${device.deviceClass}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { usbSnapshot = UsbHostDiagnostics.inspect(activity) },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(15.dp),
+        ) { Text("USB 장치 다시 검색") }
+        Spacer(Modifier.height(6.dp))
+        Text("장치 목록만 읽습니다. USB 인터페이스를 열거나 펌웨어를 올리지 않으며, 워치 활성화·페어링 성공을 뜻하지 않습니다.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     GroupCard {
         SectionLabel("앱 연결 정보")

@@ -1,6 +1,22 @@
 # 빌드 및 자동 검증 결과
 
-2026-12-21 `./scripts/test.sh`가 exit code 0으로 끝났습니다. APK는 `dev.watchlink.app` v0.6.2, versionCode 8로 생성됐습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 수행하지 않았습니다.
+v0.6.3 Android APK와 watchOS 타깃은 컴파일했습니다. v0.6.3 단위 테스트는 실행하지 않았습니다. 가장 최근 전체 자동 테스트는 v0.6.2에서 통과했습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 수행하지 않았습니다.
+
+## v0.6.3 빌드 확인
+
+| 검사 | 결과 |
+|---|---|
+| Android `:app:assembleDebug` | PASS |
+| watchOS generic Simulator build | PASS · compile only |
+| Android unit tests | NOT_RUN |
+| iOS test peer build | NOT_RUN |
+| APK identity | `dev.watchlink.app` · v0.6.3 · versionCode 9 |
+| APK size / SHA-256 | 44,346,187 bytes · `417348aef8b82ab2a7d7e885580844930909b12a3c335e4f0680edc5d55bca76` |
+| APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches previous APK |
+
+Android printed Gradle deprecated-feature warnings. The generic watchOS destination printed an OS-version metadata warning. Both build commands returned exit code 0.
+
+## v0.6.2 마지막 전체 자동 검사
 
 ## 환경
 

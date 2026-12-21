@@ -6,13 +6,13 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 
 | 항목 | 상태 |
 |---|---|
-| Android 앱 빌드와 단위 테스트 | 완료 |
+| Android v0.6.3 APK 빌드 | 완료 · 단위 테스트는 v0.6.2에서 마지막 실행 |
 | watchOS 앱 컴파일 | 완료 |
 | iPhone test peer SwiftUI 빌드 | 완료 |
 | Python protocol/relay local harness | 완료 |
 | Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.6.2 · versionCode 8 |
+| Android 버전 | 0.6.3 · versionCode 9 |
 | 새 Galaxy 화면 렌더 확인 | Android 에뮬레이터에서 홈 화면 캡처 확인 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
@@ -29,9 +29,9 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 - 직접 선택한 Android 앱의 알림 미러링
 - 원본 알림의 RemoteInput 답장과 Android 알림 미루기
 - 연결을 확인한 뒤 통화 수락, 거절, 종료 요청
-- HealthKit의 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동 기록을 Health Connect로 증분 동기화
+- HealthKit의 걸음·심박·걷기·달리기 거리·자전거 거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박·VO₂ max를 Health Connect로 증분 동기화
 - HealthKit 변경·삭제를 Health Connect ACK 뒤에 반영하고 원본 ID를 유지해 재전송 중복을 줄임
-- Health Connect에서 허용된 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동 기록 조회
+- Health Connect에서 허용된 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박과 최근 VO₂ max 조회
 - 다음 7일 Android 캘린더 일정 제목과 시간 공유
 - 도시 검색으로 Open-Meteo 현재 날씨를 조회하고 워치에 공유, 위치 권한은 요청하지 않음
 - 주소록에서 사용자가 고른 연락처 최대 20명을 공유하고 Galaxy 발신 확인 요청
@@ -43,6 +43,7 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 - 두 앱 사이의 ECDH 키 합의, 6자리 사용자 확인 코드, AES-GCM 암호화
 - Galaxy에서 워치 햅틱 찾기, WatchLink 앱 개인정보 설정 동기화, Android 연결 진단
 - GitHub Release 버전 확인과 APK SHA-256·앱 ID·서명 검증, Android PackageInstaller 설치 요청
+- 설정에서 Android USB Host와 연결된 USB 장치를 읽기 전용으로 검색. 인터페이스 열기나 firmware upload는 하지 않음
 
 ## 꼭 알아둘 점
 
@@ -82,7 +83,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.2 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.2)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.3 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.3)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 
@@ -120,7 +121,7 @@ xcodebuild -project WatchLink.xcodeproj \
 5. 워치에서 WatchLink를 열어 Galaxy를 검색하게 둡니다.
 6. 양쪽에 나타난 6자리 코드가 같은지 눈으로 확인하고 두 기기에서 승인합니다.
 7. **내 시계**에서 **알림** 설정을 열고 알림 접근과 전달할 앱을 선택합니다.
-8. 건강 기록을 사용할 때는 **내 시계 → 건강**에서 Health Connect 7개 항목의 권한을 선택합니다. 워치의 **건강 동기화** 화면에서도 HealthKit 읽기 권한을 허용하고 **지난 7일 동기화**를 누릅니다.
+8. 건강 기록을 사용할 때는 **내 시계 → 건강**에서 Health Connect 9개 항목의 권한을 선택합니다. 워치의 **건강 동기화** 화면에서도 HealthKit 읽기 권한을 허용하고 **지난 7일 동기화**를 누릅니다.
 9. 전화 제어가 필요하면 **내 시계 → 전화**에서 권한과 동반 기기 지원 상태를 확인합니다.
 
 연결 정보를 지우면 삭제는 누른 기기에만 적용됩니다. 양쪽 모두에서 정보를 삭제하면 다음 연결에서 양쪽 확인을 다시 해야 합니다.
