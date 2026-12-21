@@ -2,6 +2,16 @@
 
 통화 상태·수락·거절·종료와 실제 워치 마이크/스피커는 서로 다른 기능입니다. Android `InCallService` 접근은 companion association 및 `MANAGE_ONGOING_CALLS` 권한과 연결됩니다. 앱이 권한을 확인했다는 사실만으로 Apple Watch 등록과 Telecom callback이 작동한다고 볼 수 없습니다.
 
+## V5 안전 수정과 endpoint 지원
+
+이전 구현은 이름 정규식 `.*`로 주변 Bluetooth 기기를 선택하고, Android에 저장된 association이 하나라도 있으면 WatchLink 워치 등록으로 취급했습니다. 사용자의 WatchLink peer는 Galaxy GATT server에 연결하는 반대쪽 중심 구조입니다. 이 검색으로 어느 기기가 실제 WatchLink peer인지 증명할 수 없고, 저장된 association 전체를 해제하던 동작은 사용자의 unrelated device 등록을 지울 수 있었습니다.
+
+현재 코드는 넓은 검색과 전체 해제 동작을 제거했습니다. 6자리 SAS 인증 이후 현재 BLE peer MAC만 `BluetoothDeviceFilter.setAddress`에 넣어 Android 동의 화면을 요청합니다. Android `CompanionDeviceManager`가 이 주소를 발견하고 사용자가 승인한 다음에도, 저장된 주소가 현재 WatchLink BLE peer 주소와 정확히 일치해야 call action gate를 통과합니다. Apple Watch가 해당 주소를 광고하지 않거나 privacy rotation이 되면 CDM 탐색은 실패하고 통화 제어는 비활성입니다. Android의 exact-address filter는 공식 public API지만 이 WatchLink/Series 7 조합에서 검색·등록·Telecom bind는 아직 검증하지 않았습니다.
+
+Android 14 이상에서 `InCallService`의 available endpoint callback을 받으면 실제 Telecom endpoint ID와 label을 앱·워치에 표시합니다. 사용자의 선택 ID가 현재 callback이 제공한 endpoint map 안에 있을 때만 `requestCallEndpointChange`를 호출합니다. Android API는 반환된 endpoint를 사용하라고 요구하며 임의 endpoint를 생성할 수 없습니다. endpoint 변경 성공·실패 callback과 Galaxy SIM call은 실기기에서 아직 시험하지 않았습니다.
+
+워치 발신은 워치 확인 후 Galaxy 다이얼러를 여는 fallback입니다. `TelephonyManager.isEmergencyNumber`를 현재 locale/SIM 정보로 실행할 수 있을 때 알려진 emergency number를 거절합니다. `*`와 `#`가 포함된 USSD/MMI 문자열은 입력 단계에서 차단합니다. 지역별 emergency number 정보가 Android에서 제공되지 않거나 검사가 실패하는 경우까지 모든 통신사 코드를 완벽히 판별한다고 주장하지 않습니다. Galaxy 사용자가 화면에서 번호를 확인한 뒤 직접 통화 버튼을 눌러야 합니다.
+
 ## 구분
 
 | 시험 | 입력/경로 | 성공 판정 | 현재 상태 |

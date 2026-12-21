@@ -11,9 +11,9 @@ from typing import Callable
 MAX_MESSAGE_BYTES = 8192
 KNOWN_V1_TYPES = {
     "hello", "secure", "ping", "ack", "result", "error", "unpair",
-    "notification", "notification_remove", "reply", "snooze", "call_state",
+    "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "workout_live", "call_state",
     "call_command", "health", "health_ack", "battery", "music_command", "find_phone", "find_watch",
-    "settings_patch", "settings_result", "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command",
+    "settings_patch", "settings_result", "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command", "message_compose", "call_history_snapshot", "timer_request", "phone_battery",
 }
 MAX_IN_FLIGHT = 8
 MAX_CHUNKS = MAX_MESSAGE_BYTES

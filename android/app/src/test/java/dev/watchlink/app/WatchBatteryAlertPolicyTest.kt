@@ -1,6 +1,7 @@
 package dev.watchlink.app
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,5 +25,15 @@ class WatchBatteryAlertPolicyTest {
         assertFalse(WatchBatteryAlertPolicy.shouldRearm(21, false))
         assertTrue(WatchBatteryAlertPolicy.shouldRearm(22, false))
         assertTrue(WatchBatteryAlertPolicy.shouldRearm(10, true))
+    }
+
+    @Test
+    fun userThresholdIsBoundedAndUsesHysteresis() {
+        assertTrue(WatchBatteryAlertPolicy.shouldAlert(10, false, false, 10))
+        assertFalse(WatchBatteryAlertPolicy.shouldAlert(11, false, false, 10))
+        assertEquals(5, WatchBatteryAlertPolicy.lowThreshold(-1))
+        assertEquals(30, WatchBatteryAlertPolicy.lowThreshold(99))
+        assertFalse(WatchBatteryAlertPolicy.shouldRearm(16, false, WatchBatteryAlertPolicy.resetThreshold(10)))
+        assertTrue(WatchBatteryAlertPolicy.shouldRearm(17, false, WatchBatteryAlertPolicy.resetThreshold(10)))
     }
 }

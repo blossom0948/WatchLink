@@ -44,21 +44,33 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 
 ## 주요 메시지 유형
 
-- `notification`, `notification_remove`, `reply`, `snooze`
+- `notification`, `notification_remove`, `notification_snapshot_begin`, `notification_snapshot_end`, `notification_refresh`, `reply`, `snooze`, `notification_dismiss`, `workout_live`
 - `call_state`, `call_command`
 - `health`, `health_ack`, `battery`
 - `music_command`, `find_phone`, `find_watch`
 - `calendar_snapshot`, `weather_snapshot`, `contacts_snapshot`
 - `camera_command` with `action: shutter`
+- `message_compose` with a selected phone number and user-entered text. Android posts a private notification whose tap opens an `ACTION_SENDTO` SMS composer. WatchLink never sends the message itself.
+- `call_history_snapshot` with up to 10 user-selected recent call records. Galaxy reads them only after `READ_CALL_LOG` consent, and transmits only after the user taps Share. WatchLink never initiates a call from this snapshot.
+- `timer_request` with a duration in seconds. Galaxy posts a local notification; tapping it invokes Android `ACTION_SET_TIMER`. The Galaxy-side timer starts only after the user taps the notification.
+- `phone_battery` carries the Galaxy battery percentage, charging/full state and observation time over the authenticated BLE session. WatchLink can show this snapshot and schedule low/full battery alerts when its notification permission is enabled.
 - `ping`, `ack`, `result`
 
-`health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `cyclingDistance`, `activeCalories`, `restingHeartRate`, `vo2Max`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 운동 경로는 보내지 않습니다.
+`health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `cyclingDistance`, `activeCalories`, `restingHeartRate`, `vo2Max`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. `syncWindowDays`는 7 또는 30이며 수동 동기화에서 선택한 최대 기록 기간을 식별합니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 사용자가 워치의 수동 동기화 화면에서 운동 경로를 켠 경우 `workout` payload에 `routePoints` 배열을 포함할 수 있습니다. 배열 원소는 `[epochMilliseconds, latitude, longitude, altitudeMetersOrNull]`이고 시간 순으로 정렬한 최대 64개 좌표입니다. 자동 건강 동기화는 위치 좌표를 보내지 않습니다.
 
-Galaxy는 Health Connect insert/delete 완료 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 성공 ACK를 받을 때만 저장합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 새 레코드 전송 범위는 최근 7일이며 버튼으로 시작합니다.
+Galaxy는 Health Connect insert/delete 완료 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 성공 ACK를 받을 때만 저장합니다. 7일과 30일 동기화는 별도 anchor를 사용합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 수동 동기화에서 7일이 기본이고 사용자가 최대 30일까지 고를 수 있습니다.
 
-`settings_patch`는 revision과 `values` object를 보내고 `settings_result`가 적용 결과를 회신합니다. 연결 시 Galaxy 저장값을 워치에 전달합니다. 워치에서 개인정보 설정을 오프라인 중 변경했다면 다음 링크에서 다시 전달합니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
+`settings_patch`는 보낸 쪽 `origin`, 증가하는 `revision`과 `values` object를 보냅니다. 수신 측은 발신 기기별 마지막 revision보다 오래된 변경을 거부하고 `settings_result`로 결과를 회신합니다. 워치에 오프라인 변경이 대기 중이면 워치 로컬 값이 먼저 Galaxy로 전달됩니다. 지원 항목은 알림 본문 숨김과 빠른 답장 문구입니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
 
 `notification`은 선택된 Android 알림의 제목, 본문, 원본 RemoteInput 지원 여부를 보냅니다. 알림의 `EXTRA_PICTURE`가 있고 개인정보 숨김이 꺼져 있으면 `imageJpeg`에 최대 256 px, JPEG 3,000-byte 이하의 Base64 이미지를 선택적으로 담습니다. 이미지가 없거나 크기 한도를 넘으면 텍스트만 보냅니다.
+
+`notification_dismiss`는 워치에서 사용자가 선택한 활성 알림 key만 Galaxy NotificationListenerService에 전달해 지우도록 요청합니다. 성공 결과는 Galaxy OS가 알림을 취소한 뒤 `notification_remove`로 돌아올 때 워치 목록에서 반영됩니다. 알림 key가 만료됐거나 접근 권한이 없으면 실패 결과를 보냅니다.
+
+`notification_refresh`는 워치 화면에서 사용자가 누른 경우 Galaxy가 현재 활성 Android 알림 snapshot을 최대 40개까지 다시 보냅니다. 스냅샷 시작·완료 ID를 대조해 오래된 WatchLink 목록만 정리하고, 알림 접근 권한이나 BLE가 없으면 결과 상태를 표시합니다.
+
+`workout_live`는 워치에서 시작한 HealthKit workout session 상태와 유효 심박수를 최대 5초 간격으로 암호화 BLE에 보냅니다. Galaxy는 현재 화면에서만 값을 표시하며 이 메시지를 Health Connect에 기록하거나 서버로 전송하지 않습니다. 메시지 TTL은 30초입니다.
+
+BLE 인증 세션이 준비되면 Galaxy가 최대 40개 활성 알림을 snapshot ID로 묶어 전송합니다. 워치는 일치하는 begin/end를 모두 받고 나서 목록을 정리하므로 중간에 링크가 끊긴 snapshot은 기존 알림을 지우지 않습니다. 전송 중 새로 도착한 알림도 유지합니다. 이 정리는 WatchLink 내부 목록과 로컬 알림에만 적용되며 Apple 시스템 알림 센터의 기록은 제어하지 않습니다.
 
 `call_state`에는 Android가 제공하는 `audioRoute` 라벨이 포함됩니다. 이 필드는 관측한 현재 Galaxy 통화 오디오 endpoint를 설명하며 오디오 자체를 워치로 전송하지 않습니다.
 

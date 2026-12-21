@@ -1,6 +1,27 @@
 # 빌드 및 자동 검증 결과
 
-v0.6.4에서 전체 자동 검증을 다시 실행했습니다. Galaxy와 Apple Watch Series 7 GPS 실기기 연결 검사는 현재 장치가 Mac에 연결되지 않아 수행할 수 없었습니다.
+## V5 기능 유지 + V7 Android 디자인 · local v0.7.6
+
+`./scripts/test.sh`를 실제 운동 세션·실시간 심박, opt-in 운동 경로 동기화, 경로 보존, Galaxy 원본 알림 새로고침·삭제, 7일/30일 동기화 기간 선택을 반영한 뒤 실행했습니다.
+
+| 검사 | 결과 |
+|---|---|
+| 전체 `./scripts/test.sh` | PASS · exit 0 |
+| Android `:app:assembleDebug` | PASS |
+| Android unit tests | PASS · 66 tests, 0 failures |
+| watchOS generic Simulator build | PASS · compile only; simulator was not launched |
+| iOS test-peer generic build | PASS · compile only |
+| Swift wire/pairing smoke | PASS · framing, pairing, restart-safe deduplication, health sample policy, 36 shared fixtures |
+| Python transport/relay harness | PASS · 11 tests |
+| V5 inventory asset check | PASS · 83 unique IDs |
+| Debug APK identity | `dev.watchlink.app` · v0.7.6 · versionCode 17 · compileSdk 37 · targetSdk 36 |
+| APK size / SHA-256 | 46,877,520 bytes · `a5e946b9c54ccf4e12971d503004cf80797b27b37fcaf5dd00c939a21ad47079` |
+| APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · same debug certificate as public v0.6.4 |
+| `git diff --check` | PASS |
+| Physical Galaxy / Apple Watch | NOT_RUN · no Android device or Apple Watch connected. iPhone 13 mini is currently unavailable |
+| Sensor / OS-level runtime features | NOT_RUN · HealthKit workouts and routes, BLE background reconnect, Health Connect and Samsung Health need physical devices |
+
+The APK is at [app-debug.apk](../android/app/build/outputs/apk/debug/app-debug.apk). The generic Xcode builds do not establish watchOS installation or sensor behavior. Gradle reported future Gradle 10 deprecation warnings and Xcode printed a generic destination metadata warning.
 
 ## v0.6.4 전체 자동 검사
 

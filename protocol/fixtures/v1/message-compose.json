@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "00000000-0000-4000-8000-000000000028",
+  "type": "message_compose",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "number": "+821012345678",
+    "name": "Test contact",
+    "text": "Check-in from WatchLink"
+  }
+}

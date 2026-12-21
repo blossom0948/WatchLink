@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "dev.watchlink.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "dev.watchlink.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.4"
+        versionCode = 17
+        versionName = "0.7.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -34,6 +34,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("io.github.kyant0:backdrop:2.0.1")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.health.connect:connect-client:1.1.0")

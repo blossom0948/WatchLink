@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -371,8 +372,8 @@ fun WeatherPage(context: Context) {
     var weather by remember { mutableStateOf<CurrentWeather?>(null) }
     var status by remember { mutableStateOf("도시를 검색하고 현재 날씨를 확인하세요.") }
     var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val state by LinkRuntime.state.collectAsState()
+    val scope = rememberCoroutineScope()
 
     fun selectCity(location: WeatherLocation) {
         selected = location
@@ -601,9 +602,11 @@ fun CameraPage(activity: MainActivity) {
         mutableStateOf(ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var busy by remember { mutableStateOf(false) }
+    var frontLens by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("WatchLink 카메라를 열어 워치 셔터를 준비합니다.") }
     var cameraForeground by remember { mutableStateOf(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     val state by LinkRuntime.state.collectAsState()
+    val scope = rememberCoroutineScope()
     val controller = remember(activity) {
         LifecycleCameraController(activity).apply {
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
@@ -615,36 +618,60 @@ fun CameraPage(activity: MainActivity) {
         status = if (granted) "카메라 준비 중…" else "카메라 권한이 없어 미리보기와 촬영을 사용할 수 없습니다."
     }
 
-    fun capture(requestId: String? = null) {
+    fun selectLens(useFront: Boolean, requestId: String? = null) {
+        val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        val available = runCatching { controller.hasCamera(selector) }.getOrDefault(false)
+        if (available) {
+            controller.cameraSelector = selector
+            frontLens = useFront
+            status = if (useFront) "전면 카메라로 전환했습니다." else "후면 카메라로 전환했습니다."
+            requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it)
+                .put("status", if (useFront) "camera_lens_front" else "camera_lens_back")) }
+        } else {
+            status = "요청한 렌즈를 사용할 수 없습니다."
+            requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_lens_unavailable")) }
+        }
+    }
+
+    fun capture(requestId: String? = null, delaySeconds: Int = 0) {
         if (!cameraGranted || busy) {
             if (requestId != null) LinkRuntime.send("result", JSONObject().put("for", requestId).put("status", "camera_busy"))
             return
         }
         busy = true
-        status = "촬영 중…"
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "WatchLink_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg")
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchLink")
-        }
-        val output = ImageCapture.OutputFileOptions.Builder(
-            activity.contentResolver,
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            values,
-        ).build()
-        controller.takePicture(output, ContextCompat.getMainExecutor(activity), object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+        status = if (delaySeconds > 0) "${delaySeconds}초 타이머 · 촬영 준비" else "촬영 중…"
+        scope.launch {
+            if (delaySeconds > 0) delay(delaySeconds * 1_000L)
+            if (!cameraGranted || !cameraForeground || !LinkRuntime.cameraPageActive) {
                 busy = false
-                status = "사진을 Pictures/WatchLink에 저장했습니다."
-                requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_saved")) }
+                status = "카메라 화면이 닫혀 촬영을 취소했습니다."
+                requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_not_open")) }
+                return@launch
             }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "WatchLink_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg")
+                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchLink")
+            }
+            val output = ImageCapture.OutputFileOptions.Builder(
+                activity.contentResolver,
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            ).build()
+            controller.takePicture(output, ContextCompat.getMainExecutor(activity), object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                    busy = false
+                    status = "사진을 Pictures/WatchLink에 저장했습니다."
+                    requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_saved")) }
+                }
 
-            override fun onError(error: ImageCaptureException) {
-                busy = false
-                status = error.message?.let { "촬영 실패 · $it" } ?: "촬영하지 못했습니다."
-                requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_failed")) }
-            }
-        })
+                override fun onError(error: ImageCaptureException) {
+                    busy = false
+                    status = error.message?.let { "촬영 실패 · $it" } ?: "촬영하지 못했습니다."
+                    requestId?.let { LinkRuntime.send("result", JSONObject().put("for", it).put("status", "camera_failed")) }
+                }
+            })
+        }
     }
 
     DisposableEffect(controller, cameraGranted) {
@@ -671,7 +698,13 @@ fun CameraPage(activity: MainActivity) {
             LinkRuntime.send("result", JSONObject().put("status", "camera_ready"))
     }
     LaunchedEffect(cameraGranted) {
-        if (cameraGranted) LinkRuntime.cameraShutterRequests.collect { request -> capture(request.messageId) }
+        if (cameraGranted) LinkRuntime.cameraRequests.collect { request ->
+            when (request.action) {
+                "shutter" -> capture(request.messageId, request.delaySeconds)
+                "lens_front" -> selectLens(true, request.messageId)
+                "lens_back" -> selectLens(false, request.messageId)
+            }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -697,6 +730,14 @@ fun CameraPage(activity: MainActivity) {
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(17.dp),
                 ) { Text(if (busy) "촬영 중…" else "Galaxy에서 직접 촬영") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { selectLens(false) },
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("후면") }
+                    OutlinedButton(onClick = { selectLens(true) },
+                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("전면") }
+                }
+                Text(if (frontLens) "전면 렌즈" else "후면 렌즈", style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
                     onClick = { LinkRuntime.send("result", JSONObject().put("status", "camera_ready")) },
                     enabled = state.paired,

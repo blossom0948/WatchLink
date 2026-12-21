@@ -2,12 +2,43 @@
 
 2026-12-21 기준으로 정리했습니다. `확인됨`은 현재 Mac에서 실행한 빌드나 테스트 결과입니다. `미검증` 기능은 소스가 컴파일되더라도 실제 장치에서 성공했다고 판단하지 않습니다.
 
+## V5 마스터 구현 작업
+
+V5의 원문 83개 ID를 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)에 모두 기록하고 `work/v5-master-implementation` 로컬 브랜치에서 이어서 수정 중입니다. 이 브랜치는 공개하지 않았고 v0.6.4 릴리스와 main을 보존합니다.
+
+- 통화 동반 기기 판정은 아무 association이나 인정하던 코드에서 현재 BLE peer 주소가 등록 주소와 일치해야 하는 방식으로 바꿨습니다. 전체 association을 한 번에 삭제하던 버튼도 제거했습니다. 6자리 SAS로 인증된 현재 BLE peer 주소만 Android Companion Device filter에 넣어 시스템 동의 화면을 엽니다. Apple Watch가 해당 주소로 discovery될지 실기기 재현은 남아 있으며 등록 주소가 정확히 일치하지 않으면 통화 조작은 비활성입니다.
+- 워치 발신은 워치 확인 대화상자와 Android 긴급 번호 확인을 거쳐 `ACTION_DIAL`로 넘깁니다. WatchLink가 자동 발신하지 않습니다. 전화번호 문자열의 `*`/`#` 서비스 코드는 차단합니다.
+- Android 14 이상에서 Telecom이 제공한 현재 오디오 endpoint를 앱과 워치에 표시하고, 제공된 endpoint ID에 한해서 변경 요청을 보냅니다.
+- 원본 알림의 자유 입력 텍스트 `RemoteInput`이 확인된 경우만 일반 텍스트 답장을 표시합니다. 데이터 전용 입력은 답장 가능으로 표시하지 않습니다.
+- CameraX에 워치 원격 0/3/10초 셔터 타이머와 전면·후면 선택을 추가했습니다. 카메라 화면이 foreground에 없거나 렌즈가 없으면 실패 응답을 보냅니다.
+- 미디어 제목·아티스트·앨범·재생 상태·제한된 크기의 앨범 이미지·음악 볼륨을 WatchLink 화면에 연결했습니다. Android 활성 미디어 세션과 알림 접근 권한에 의존합니다.
+- WatchLink 자체 워치 타이머를 추가했습니다. 권한이 허용되면 UserNotifications 알림으로 완료를 알립니다. Apple 기본 Clock과 Galaxy 기본 알람은 변경하지 않고, 별도 사용자 확인형 Galaxy Clock 타이머 handoff를 제공합니다.
+- Android system battery broadcast에서 Galaxy 배터리와 완충 상태를 수집해 암호화 BLE로 Watch에 공유합니다. WatchLink 알림 권한이 있으면 Galaxy 저전력과 완충 알림을 예약하며, 임계값 설정과 실기기 동작 확인은 남아 있습니다.
+- Watch-only 앱 bundle 설정, watchOS `bluetooth-central` background mode, CoreBluetooth state restoration 및 재연결 경로를 확인했고 실제 watchOS 기기 대상으로 컴파일했습니다. Watch UDID가 없어 서명·설치·Galaxy와의 실기기 연결은 못 했습니다.
+- Android GATT 연결이 끊길 때 광고가 멈춘 채 남을 수 있는 경로를 보강했습니다. Galaxy service는 stale recovery를 막고 BLE 광고를 다시 시작하며, 일시 실패에는 대기 시간을 늘려 제한 재시도합니다. Watch는 신뢰 확인 뒤 저장한 peripheral과 CoreBluetooth restoration으로 재연결을 시도합니다.
+
+H03 실제 workout session, H06 경로 opt-in, N07 Galaxy 원본 알림 지우기, N04 수동 알림 새로고침을 추가했습니다. HealthKit 운동은 사용자가 워치에서 시작·종료하고, 실시간 심박은 활성 BLE가 있을 때 최대 5초 간격으로만 Galaxy 화면에 표시합니다. H06 경로는 선택한 7일 또는 30일 수동 동기화에서 최대 64개 점을 보냅니다. Health Connect `WRITE_EXERCISE_ROUTE` 권한은 별도이며 자동 동기화에는 경로를 넣지 않습니다. H14는 7일 기본·최대 30일 수동 기록 동기화, 기간별 HealthKit anchor와 30일 로컬 CSV 내보내기를 제공합니다. Android 로컬 데이터 삭제에 route-preservation ID 기록도 포함합니다.
+
+`./scripts/test.sh` 결과와 기기 부재는 [TEST_RESULTS.md](TEST_RESULTS.md)에 있습니다. 현재 로컬 개발 APK와 Watch target은 v0.7.6 · versionCode/build 17입니다. 공개 최신 릴리스 v0.6.4는 유지하며 새 public release, 전화 발신 또는 기기 reset은 하지 않았습니다. watchOS 결과는 generic simulator compile뿐이며 운동 센서 및 BLE 런타임은 미검증입니다.
+
+## V7 Android 디자인 반영
+
+V5의 83개 기능 ID와 구현 기준은 그대로 두고 Android 앱의 기존 V6 시각 계획만 V7 기준으로 교체했습니다. 홈을 기기 중심으로 재구성했고, 41 mm Series 7 스타라이트 외형과 WatchLink 자체 디지털 페이스 미리보기, 연결 상태, 최근 워치 배터리 ring, 실제 feature routes를 연결했습니다. 설정에는 시스템/라이트/다크 선택을 추가했습니다.
+
+- EchoPods의 실제 Compose 동작을 참고하되 GPL-3.0-or-later 소스는 복사하지 않았습니다. WatchLink 고유 Compose 컴포넌트와 Apache-2.0 Backdrop 2.0.1을 사용합니다.
+- 사용자가 고른 내부 이름과 사진 미리보기는 trusted pairing public key에서 만든 로컬 해시로 기기별 격리합니다. Android Photo Picker에서 사용자가 선택한 사진만 app-private에 re-encode해 저장하고 crop/삭제할 수 있습니다.
+- `WKInterfaceDevice` public fields는 실제 워치 텔레메트리로 분리했습니다. 41 mm 크기에서 세대나 마감을 추정하지 않습니다. Series 7/41 mm/Starlight는 미리보기 선택값이며 GPS/cellular 값은 화면 크기로 판단하지 않습니다.
+- Apple 기본 페이스의 활성 사진/설정을 읽거나 교체하지 않습니다. 앱 화면에는 WatchLink 자체 preview 또는 마지막으로 직접 선택한 사진만 보입니다.
+- compileSdk는 Backdrop 2.0.1이 요구하는 37로 올렸고 targetSdk 36과 minSdk 31은 유지했습니다. 현재 로컬 debug APK는 0.7.6 · versionCode 17이며 public release는 변경하지 않았습니다.
+- 에뮬레이터 화면은 layout 확인에만 사용했습니다. Galaxy와 Series 7 실기기는 연결되지 않아 BLE, 표시 비율, 절전 성능을 검증하지 않았습니다. 시각 검토와 남은 항목은 [DESIGN.md](DESIGN.md), [UI_REVIEW.md](UI_REVIEW.md)에 있습니다.
+
 ## 기능 상태
 
 | 기능 | 구현 | 확인 수준 |
 |---|---:|---|
 | 앱 BLE 서비스 검색, GATT 연결, indication 수신 | 예 | Android 광고 서비스와 양쪽 코드 빌드 확인. 워치 연결 미검증 |
-| 앱 버전 | 예 | v0.6.4 · versionCode 10. 공개 APK는 전체 자동 검증 뒤 게시 |
+| 공개 앱 버전 | 예 | v0.6.4 · versionCode 10 |
+| V5 로컬 개발 앱 버전 | 예 | v0.7.6 · versionCode 17 · 공개 Release는 생성하지 않음 |
 | iPhone CoreBluetooth 테스트 피어 | 예 | iPhone 13 mini 실기기에 Personal Team 서명으로 설치·실행, 내 시계/알림/진단 탭과 화면 켜짐 설정 확인. Galaxy radio test 미실행 |
 | 최대 8 KiB 메시지 프레이밍, 만료, 중복 억제 | 예 | Kotlin/Swift 시험. 수신 message ID와 만료 시각을 저장해 앱 재시작 뒤에도 TTL 안의 재전송을 무시 |
 | 6자리 연결 확인과 암호화 | 예 | Kotlin 및 Swift 도출 키 벡터 일치. 기기 키 저장소 동작은 미검증 |
@@ -28,7 +59,7 @@
 | 직접 고른 연락처 공유와 Galaxy 발신 확인 | 예 | Android 선택기, 최대 20명 로컬 저장, BLE 목록, 워치 발신 요청 빌드. 실기기 미검증 |
 | WatchLink CameraX 원격 셔터 | 예 | CAMERA 권한, foreground preview, MediaStore 저장, foreground 전용 암호화 워치 명령 및 응답 빌드. Galaxy 카메라 하드웨어 미검증 |
 | 알림 내용 가리기 설정 동기화 | 예 | protocol fixture와 양쪽 빌드. 실제 기기 ACK 미검증 |
-| Apple Watch 앱 참고 Android 화면 | 예 | grouped list, 짧은 상태 문구, 유리형 탭, 페이지 전환 애니메이션. 에뮬레이터 홈 캡처 확인. 실기기 UX 미검증 |
+| V7 Android 기기 중심 화면 | 예 | EchoPods-informed grouped rows, Backdrop glass controls, WatchLink media slider, theme and face preview. 에뮬레이터 홈 캡처 확인. 실기기 UX 미검증 |
 | 개인정보 제외 진단 내보내기 | 예 | SAF 문서 저장으로 OS·권한·연결 요약을 저장. 알림 본문·연락처·건강 기록·키 제외 |
 | Watch 앱 빠른 답장 | 예 | Galaxy에서 편집 가능한 최대 3개 문구. 원본 알림 RemoteInput action 필요 |
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
@@ -55,7 +86,7 @@ Android는 `connectedDevice` 타입의 foreground service를 표시합니다. �
 - `relay/server.py`는 loopback 전용 in-memory test stub입니다. APNs/FCM, TLS, authentication, Android/iPhone production integration이 없습니다.
 - `simulator/transport_lab.py`는 deterministic fake time과 packet model을 쓰는 unit harness입니다. RF, Android process lifecycle, watchOS scheduling을 재현하지 않습니다.
 - 공개 저장소 조사와 license 상태는 `docs/UPSTREAM_AUDIT.md`에 기록했습니다. upstream 코드는 복사하지 않았습니다.
-- HealthKit 동기화는 사용자가 버튼을 누를 때 실행되며, 유형별 최대 500개 변경을 쿼리하고 최대 8개 전송을 동시에 대기합니다. 새 기록은 최근 7일만 씁니다.
+- HealthKit 증분 동기화는 기본 수동이며 사용자가 켜면 observer background delivery도 요청합니다. 사용자는 7일 기본 또는 30일 기록 범위를 고를 수 있고 기간마다 HealthKit anchor가 분리됩니다. 유형별 최대 500개 변경과 최대 8개 BLE 메시지를 처리하고, ACK가 없으면 anchor를 보존합니다.
 - Health Connect 대시보드는 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동을 권한별로 표시합니다.
 - 수면 category sample 하나가 Health Connect session/stage 하나로 저장됩니다. 밤 단위 수면 세션 병합은 아직 하지 않습니다. 운동 경로도 전송하지 않습니다.
 - HealthKit HRV SDNN은 Health Connect RMSSD와 같은 지표로 취급하지 않아 전송하지 않습니다. ECG waveform은 Health Connect 대응 record가 없어 보내지 않습니다.
@@ -74,3 +105,15 @@ Android는 `connectedDevice` 타입의 foreground service를 표시합니다. �
 - 로그 수집 서버는 없습니다. 날씨 검색과 조회 때 입력 도시명과 선택 좌표를 Open-Meteo API로 요청합니다.
 - 앱 업데이트 저장소는 공개 `blossom0948/WatchLink`입니다. 후속 Release APK는 현재 설치본과 같은 signing certificate를 써야 하며, Android 설치 확인도 사용자가 승인해야 합니다.
 
+
+## 0.7.1 추가 기능
+
+- 전화 페이지에서 사용자가 `READ_CALL_LOG` 권한을 승인하면 Galaxy 최근 7일 통화 최대 10건을 확인할 수 있습니다. 별도의 공유 버튼을 눌렀을 때만 암호화 BLE로 워치에 전송합니다.
+- WatchLink 연락처에서 새 문자 내용을 입력하고 확인하면 Galaxy가 비공개 알림을 띄웁니다. 알림을 눌러 기본 SMS 앱의 작성 화면을 열며, SMS 앱에서 사용자가 직접 전송해야 합니다.
+- 선택 SIM 기능은 사용자가 `READ_PHONE_STATE` 권한을 승인한 경우 Telecom의 통화 가능 계정을 보여줍니다. 워치 발신 handoff의 ACTION_DIAL에 계정 hint를 포함하지만, 제조사 다이얼러가 이를 무시할 수 있습니다.
+- Galaxy 홈 화면의 WatchLink 위젯은 15분 이내 워치 배터리 값을 표시하고, 오래된 값은 감춥니다. Apple Watch 위젯/complication은 아직 없습니다.
+- watchOS Health 화면에 사용자가 누르는 SDNN과 ECG HealthKit 조회를 넣었습니다. SDNN은 RMSSD로 바꾸지 않고 Galaxy로 보내지 않습니다. ECG 분류는 진단 정보가 아닙니다. Series 7의 손목 온도 센서는 없습니다.
+- Android 호환성 화면에서 원본 V5 표의 83개 ID를 검색·분류하고 전제·기술 제한·검증 근거를 펼쳐 볼 수 있게 했습니다. JSON 자산은 Markdown 기능표에서 생성되며 `scripts/test.sh`에서 일치 여부를 검사합니다.
+- Health Connect에서 권한을 허용한 기록을 최근 30일 CSV로 사용자가 고른 로컬 파일에 저장할 수 있습니다. 파일은 WatchLink 서버로 업로드하지 않습니다. 전체 과거 기록과 실기기 provider 결과는 아직 검증되지 않았습니다.
+- 워치에서 선택한 시간으로 Galaxy Clock 타이머 시작 요청을 보낼 수 있습니다. Galaxy 알림을 사용자가 눌렀을 때 Android 공개 `ACTION_SET_TIMER` 흐름이 열립니다. 워치 자체 타이머와 Galaxy 타이머는 각각 관리됩니다.
+- 자동 건강 동기화는 HealthKit background delivery entitlement와 observer query를 구현했지만, Apple Watch 프로비저닝 및 실제 백그라운드 깨우기/Health Connect 쓰기는 미검증입니다.

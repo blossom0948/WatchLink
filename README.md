@@ -1,18 +1,23 @@
 # WatchLink
 
-Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 watchOS 앱입니다. Galaxy 앱의 화면 구조는 iPhone 기본 Watch 앱의 **내 시계**, **페이스 갤러리**, **발견하기** 구성을 참고합니다. WatchLink의 실제 기능과 OS 권한은 Galaxy 앱의 **내 시계**, **기능**, **발견하기**에서 관리합니다. iPhone test peer는 WatchLink 제품 기능이 아닌 BLE 개발 도구입니다.
+Apple Watch Series 7과 Galaxy를 직접 연결하는 Android 앱과 독립 watchOS 앱입니다. Android 화면은 V7에서 기기 중심 홈과 Apple Watch 앱의 간결한 그룹 구성을 참고해 개편했습니다. 실제 기능과 OS 권한은 WatchLink 화면에서 관리하며, iPhone test peer는 제품 기능이 아닌 BLE 개발 도구입니다.
 
 ## 현재 상태
 
 | 항목 | 상태 |
 |---|---|
-| Android v0.6.4 APK 빌드 | 완료 · 전체 자동 검사 통과 |
+| Android v0.7.6 local APK 빌드 | 완료 · 66 Android tests · Swift 36 fixtures · Python 11 tests |
 | watchOS 앱 컴파일 | 완료 |
 | iPhone test peer SwiftUI 빌드 | 완료 |
 | Python protocol/relay local harness | 완료 |
-| Galaxy 탐색 구조 | 내 시계·기능·발견하기 적용, Android 빌드/단위 테스트 통과 |
+| Galaxy 탐색 구조 | 기기 중심 내 시계 홈, 설정 기반 기능·호환성 접근 |
+| V7 EchoPods-informed Android redesign | 기기 홈·스타라이트 외형·로컬 페이스 미리보기·유리 컴포넌트 적용 |
+| V5 기능 추적 UI | 83개 항목 검색·상태 필터·기술 제한 상세를 원본 기능표에서 생성 |
+| 건강 기록 내보내기 | Health Connect 허용 기록 중 최근 30일을 사용자가 고른 로컬 CSV 파일로 저장 |
+| V7 local photo flow | Android Photo Picker, peer-scoped crop, delete, no broad media permission |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| Android 버전 | 0.6.4 · versionCode 10 |
+| 공개 Android Release | 0.6.4 · versionCode 10 |
+| V5 local 개발 버전 | 0.7.6 · versionCode 17 |
 | 새 Galaxy 화면 렌더 확인 | Android 에뮬레이터에서 홈 화면 캡처 확인 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
 | iPhone 기본 Watch 앱 참고 | 실제 화면 열어 내 시계 초기 설정, 페이스 갤러리, 발견하기 확인 |
@@ -25,23 +30,36 @@ Apple Watch Series 7 GPS와 Galaxy를 직접 연결하는 Android 앱과 독립 
 
 ## 들어 있는 기능
 
-- BLE 연결 상태, 마지막 통신 시간, 워치 배터리 표시
+- BLE 연결 상태, 마지막 통신 시간, Galaxy/워치 배터리 및 충전 상태 표시
+- iPhone companion 없이 실행하는 watchOS 앱과 Galaxy 직접 BLE 연결, 끊김 뒤 재광고·재연결 경로
 - 직접 선택한 Android 앱의 알림 미러링
-- 원본 알림의 RemoteInput 답장과 Android 알림 미루기
+- 원본 알림이 실제 자유 입력 RemoteInput을 제공할 때의 답장과 Android 알림 미루기
 - Galaxy에서 편집하는 워치 빠른 답장 문구와 작은 알림 이미지 전달
-- 연결을 확인한 뒤 통화 수락, 거절, 종료 요청
-- Galaxy 통화 오디오 endpoint 종류를 표시하고 워치 배터리 충전 상태와 저전력 알림을 확인
+- SAS로 인증한 현재 peer 주소만 Android Companion Device 시스템 등록에 넘기며 등록 주소와 Telecom 권한이 모두 확인될 때 통화 상태·제어를 활성화
+- 워치에서 확인한 발신 요청을 Galaxy 다이얼러 화면으로 넘김. 자동 발신이나 비상번호 원격 발신은 하지 않음
+- Android 14+에서 Telecom이 제공한 통화 오디오 endpoint를 표시하고 선택 요청
+- Galaxy WatchLink CameraX foreground 화면의 원격 셔터, 3초·10초 타이머, 전·후면 렌즈
+- 현재 MediaSession의 제목·아티스트·앨범 이미지·재생 상태와 Galaxy 음악 음량
+- WatchLink 자체 워치 타이머와 사용자 확인형 Galaxy Clock 타이머 handoff
+- Galaxy와 워치 배터리·충전 상태 공유, 워치 저전력 및 Galaxy 완충 알림
 - HealthKit의 걸음·심박·걷기·달리기 거리·자전거 거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박·VO₂ max를 Health Connect로 증분 동기화
 - HealthKit 변경·삭제를 Health Connect ACK 뒤에 반영하고 원본 ID를 유지해 재전송 중복을 줄임
+- Watch HealthKit 화면에서 SDNN과 Apple ECG 분류를 직접 확인하며, user opt-in hourly observer 기반 자동 동기화
+- 워치에서 사용자가 직접 시작하는 실제 HealthKit 걷기·달리기·자전거 운동 세션, 종료 후 건강 앱 저장, 연결 시 최대 5초 간격의 Galaxy 실시간 심박 표시
+- 운동 경로 별도 선택과 수동 전송, 세션 시간대의 유효 위치를 최대 64개로 줄여 Health Connect에 저장. 자동 동기화에는 위치를 포함하지 않음
+- HealthKit 운동·건강 기록의 7일 기본 또는 최대 30일 수동 동기화와 로컬 CSV 내보내기
+- 워치 알림 화면에서 Galaxy 원본 알림을 미루거나 Galaxy에서도 지우기
 - Health Connect에서 허용된 오늘 걸음·심박·거리·활동 칼로리·혈중 산소·수면·운동·안정 시 심박과 최근 VO₂ max 조회
 - 다음 7일 Android 캘린더 일정 제목과 시간 공유
 - 도시 검색으로 Open-Meteo 현재 날씨를 조회하고 워치에 공유, 위치 권한은 요청하지 않음
-- 주소록에서 사용자가 고른 연락처 최대 20명을 공유하고 Galaxy 발신 확인 요청
+- 주소록에서 사용자가 고른 연락처 최대 20명을 공유하고 Galaxy 발신 확인 요청 및 SMS 작성 handoff
+- 선택 권한 기반 최근 통화 최대 10건 공유와 Galaxy Telecom SIM 선택 hint
 - WatchLink CameraX 미리보기와 워치 원격 셔터, Pictures/WatchLink에 사진 저장
 - Android 미디어 세션의 재생, 일시정지, 이전 곡, 다음 곡 제어
 - 버튼을 눌렀을 때 Galaxy 알림 소리를 최대 5초 재생
 - 앱 이름 검색과 아이콘이 있는 알림 허용 목록, WatchLink RemoteInput 테스트 알림
 - 개인 메시지·연락처·건강 기록·페어링 키를 제외한 진단 텍스트 내보내기
+- Health Connect 사용 권한을 고른 경우 최근 30일 건강 기록 CSV 내보내기
 - 두 앱 사이의 ECDH 키 합의, 6자리 사용자 확인 코드, AES-GCM 암호화
 - Galaxy에서 워치 햅틱 찾기, WatchLink 앱 개인정보 설정 동기화, Android 연결 진단
 - GitHub Release 버전 확인과 APK SHA-256·앱 ID·서명 검증, Android PackageInstaller 설치 요청
@@ -65,7 +83,7 @@ Apple Watch Companion, AWACTIWOW, Cross, OpiConnect 등 비슷한 upstream 저�
 
 Samsung Health가 Health Connect 기록을 읽어 표시하는지는 앱 권한 및 기기별 설정에 따라 달라집니다. 현재 상태 메시지는 Health Connect 저장 결과를 나타냅니다.
 
-캘린더 공유는 사용자가 권한을 승인한 뒤 다음 7일의 최대 8개 일정 제목과 시간을 전송합니다. 날씨 화면은 도시 이름과 선택 좌표를 Open-Meteo에 요청하고, 연락처 화면은 Android 선택기에서 고른 번호만 WatchLink 연결로 보냅니다. 카메라 셔터는 Galaxy에서 WatchLink 카메라 화면을 열어 둔 동안 사용할 수 있고 사진은 Pictures/WatchLink에 저장됩니다. 이 기능들은 Galaxy와 Series 7 GPS 실기기에서 아직 확인하지 않았습니다. Samsung Camera 앱 제어, 운영 APNs relay, Galaxy SIM 통화 오디오 전달은 지원되지 않습니다. 건강 전송은 새 기록 7일 범위이며 수면 단계마다 별도 Health Connect session을 씁니다.
+캘린더 공유는 사용자가 권한을 승인한 뒤 다음 7일의 최대 8개 일정 제목과 시간을 전송합니다. 날씨 화면은 도시 이름과 선택 좌표를 Open-Meteo에 요청하고, 연락처 화면은 Android 선택기에서 고른 번호만 WatchLink 연결로 보냅니다. 카메라 셔터는 Galaxy에서 WatchLink 카메라 화면을 열어 둔 동안 사용할 수 있고 사진은 Pictures/WatchLink에 저장됩니다. 이 기능들은 Galaxy와 Series 7 GPS 실기기에서 아직 확인하지 않았습니다. Samsung Camera 앱 제어, 운영 APNs relay, Galaxy SIM 통화 오디오 전달은 지원되지 않습니다. 건강 기록 수동 동기화는 7일 기본 및 30일까지 선택 가능하고 수면 단계마다 별도 Health Connect session을 씁니다.
 
 ## 바로 빌드하기
 
@@ -123,7 +141,7 @@ xcodebuild -project WatchLink.xcodeproj \
 5. 워치에서 WatchLink를 열어 Galaxy를 검색하게 둡니다.
 6. 양쪽에 나타난 6자리 코드가 같은지 눈으로 확인하고 두 기기에서 승인합니다.
 7. **내 시계**에서 **알림** 설정을 열고 알림 접근과 전달할 앱을 선택합니다.
-8. 건강 기록을 사용할 때는 **내 시계 → 건강**에서 Health Connect 9개 항목의 권한을 선택합니다. 워치의 **건강 동기화** 화면에서도 HealthKit 읽기 권한을 허용하고 **지난 7일 동기화**를 누릅니다.
+8. 건강 기록을 사용할 때는 **내 시계 → 건강**에서 Health Connect 9개 항목의 권한을 선택합니다. 워치의 **건강 동기화** 화면에서도 HealthKit 읽기 권한을 허용하고 7일 기본 또는 30일 기간을 골라 동기화합니다.
 9. 전화 제어가 필요하면 **내 시계 → 전화**에서 권한과 동반 기기 지원 상태를 확인합니다.
 
 연결 정보를 지우면 삭제는 누른 기기에만 적용됩니다. 양쪽 모두에서 정보를 삭제하면 다음 연결에서 양쪽 확인을 다시 해야 합니다.
@@ -142,6 +160,7 @@ xcodebuild -project WatchLink.xcodeproj \
 ## 문서
 
 - [현재 구현 범위와 미검증 사항](docs/STATE.md)
+- [V5 전체 83개 기능 추적표](docs/FEATURE_MATRIX.md)
 - [설치 및 워치 도착 후 점검 순서](docs/SETUP.md)
 - [환경 기록](docs/ENVIRONMENT.md), [참고 프로젝트 감사](docs/UPSTREAM_AUDIT.md)
 - [기능별 근거](docs/CAPABILITIES.md), [테스트 매트릭스](docs/TEST_MATRIX.md)

@@ -8,8 +8,8 @@
 | Xcode | 27.3, build 27C47 | iOS 27.3, watchOS 27.3 SDK |
 | watchOS simulator SDK | 27.3 | 실제 Series 7 GPS 호환성 및 화면 실행을 아직 확인하지 않음 |
 | iOS simulator SDK / runtime | SDK 27.3 / runtime 27.2 | iPhone 17 Simulator에서 peer UI launch 확인. BLE radio는 테스트하지 않음 |
-| Android SDK | compileSdk 36 / targetSdk 36 설정 | Android Studio JBR와 SDK 경로는 `scripts/test.sh`가 로컬 기본 경로를 찾음 |
-| Java / adb 셸 PATH | 기본 셸에서 직접 실행 시 찾지 못함 | Android Studio JBR가 설치된 경우 스크립트가 `JAVA_HOME`, `ANDROID_HOME`을 지정 |
+| Android SDK | compileSdk 37 / targetSdk 36 설정 | Backdrop 2.0.1 metadata 요구를 위해 compile SDK만 37로 조정 |
+| Java / adb 셸 PATH | 기본 셸에서 직접 실행 시 찾지 못함 | 검증에는 Homebrew OpenJDK 17과 `~/Library/Android/sdk`를 명시 |
 | Apple 개발 팀 | 미설정 | 실제 iPhone/Watch 설치 서명은 실행하지 않음 |
 | 물리 Apple Watch | 없음 | Series 7 GPS 실기기 검증 불가 |
 | 물리 Galaxy | 이번 빌드 세션에서 연결 확인 안 함 | BLE 장치 간 실험은 미실행 |

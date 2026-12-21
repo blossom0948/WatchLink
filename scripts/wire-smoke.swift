@@ -51,6 +51,34 @@ struct WireSmoke {
         let expirationMessage = Wire.message("ping", ttlMs: 30_000)
         precondition(Wire.expirationMs(expirationMessage) == (expirationMessage["timestamp"] as! Int) + 30_000)
 
+        var notificationSnapshot = NotificationSnapshotReconciler()
+        let snapshotStart = Date(timeIntervalSince1970: 1_700_000_010)
+        precondition(notificationSnapshot.begin("snapshot-1", at: snapshotStart))
+        precondition(notificationSnapshot.observe(key: "active", snapshotID: "snapshot-1"))
+        precondition(!notificationSnapshot.observe(key: "outside", snapshotID: nil))
+        let currentNotifications = [
+            "active": snapshotStart.addingTimeInterval(-100),
+            "stale": snapshotStart.addingTimeInterval(-200),
+            "arrived-during-snapshot": snapshotStart.addingTimeInterval(2),
+        ]
+        precondition(notificationSnapshot.finish("wrong-snapshot", existing: currentNotifications) == nil)
+        precondition(notificationSnapshot.finish("snapshot-1", existing: currentNotifications) == ["stale"])
+
+        precondition(SettingsRevisionPolicy.next(previous: 100, now: 99) == 101)
+        precondition(SettingsRevisionPolicy.accepts(origin: "galaxy", expectedOrigin: "galaxy",
+                                                     revision: 11, lastAccepted: 10, now: 11))
+        precondition(!SettingsRevisionPolicy.accepts(origin: "watch", expectedOrigin: "galaxy",
+                                                      revision: 11, lastAccepted: 10, now: 11))
+        precondition(!SettingsRevisionPolicy.accepts(origin: "galaxy", expectedOrigin: "galaxy",
+                                                      revision: 10, lastAccepted: 10, now: 11))
+        precondition(WorkoutLiveSamplePolicy.accepts(activity: "running", heartRateBpm: 142,
+                                                      timestampMs: 10_000, nowMs: 10_000))
+        precondition(!WorkoutLiveSamplePolicy.accepts(activity: "running", heartRateBpm: 299,
+                                                       timestampMs: 10_000, nowMs: 10_000))
+        precondition(WorkoutLiveSamplePolicy.shouldTransmit(lastSentMs: nil, nowMs: 10_000))
+        precondition(!WorkoutLiveSamplePolicy.shouldTransmit(lastSentMs: 9_999, nowMs: 10_000))
+        precondition(WorkoutLiveSamplePolicy.shouldTransmit(lastSentMs: 5_000, nowMs: 10_000))
+
         let source = URL(fileURLWithPath: #filePath)
         let root = source.deletingLastPathComponent().deletingLastPathComponent()
         let fixtureDirectory = root.appendingPathComponent("protocol/fixtures/v1")

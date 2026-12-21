@@ -23,6 +23,19 @@ import javax.crypto.spec.SecretKeySpec
 
 /** A local app identity. Only the public half leaves the Android Keystore. */
 class SecurePairing(private val context: Context) {
+    companion object {
+        private const val IDENTITY_ALIAS = "WatchLinkIdentityV1"
+
+        fun eraseLocalIdentity(context: Context): Boolean = runCatching {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (store.containsAlias(IDENTITY_ALIAS)) store.deleteEntry(IDENTITY_ALIAS)
+            val preferences = context.getSharedPreferences("watchlink_trust", Context.MODE_PRIVATE)
+            val cleared = preferences.edit().clear().commit()
+            context.deleteSharedPreferences("watchlink_trust")
+            cleared && preferences.all.isEmpty()
+        }.getOrDefault(false)
+    }
+
     private val keyPair: KeyPair = loadKey()
     private val publicBytes = rawPublic(keyPair.public as ECPublicKey)
     private val nonce = ByteArray(16).also { SecureRandom().nextBytes(it) }
@@ -33,6 +46,10 @@ class SecurePairing(private val context: Context) {
         private set
     @Volatile var ready: Boolean = false
         private set
+
+    /** Stable public peer identity used only to scope local appearance settings. */
+    val trustedPeerIdentity: String?
+        get() = preferences.getString("trustedPublicKey", null)
 
     fun hello(): JSONObject = Protocol.message("hello", JSONObject()
         .put("publicKey", publicBytes.b64())
@@ -95,10 +112,10 @@ class SecurePairing(private val context: Context) {
 
     private fun loadKey(): KeyPair {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val existing = store.getEntry("WatchLinkIdentityV1", null) as? KeyStore.PrivateKeyEntry
+        val existing = store.getEntry(IDENTITY_ALIAS, null) as? KeyStore.PrivateKeyEntry
         if (existing != null) return KeyPair(existing.certificate.publicKey, existing.privateKey)
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
-        val spec = KeyGenParameterSpec.Builder("WatchLinkIdentityV1", KeyProperties.PURPOSE_AGREE_KEY)
+        val spec = KeyGenParameterSpec.Builder(IDENTITY_ALIAS, KeyProperties.PURPOSE_AGREE_KEY)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .build()
         generator.initialize(spec)

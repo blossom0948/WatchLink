@@ -44,4 +44,24 @@
 | WatchWitch | `README.md`, `LICENSE.md`. Public README describes API 33 app plus root/jailbreak setup and its older hardware/OS evidence. |
 | CallScoot | `README.md`, `LICENSE`, `docs/WHAT-THIS-REPO-DOES-TODAY.md`, `docs/API.md`, `docs/SIP.md`. Linux/BlueZ/PipeWire, optional PJSUA2 SIP. |
 
+## V5 공식 API 재확인
+
+2026-12-21에 Android와 Apple의 공식 API 문서를 다시 확인했습니다. 외부 프로젝트의 코드는 통합하지 않았습니다.
+
+- Android Companion Device pairing은 `AssociationRequest`의 Bluetooth filter와 사용자 선택/consent를 사용합니다. `BluetoothDeviceFilter.Builder.setAddress`가 MAC 주소 exact filter로 동작하는 것을 확인하고 현재 WatchLink peer 주소만 대상으로 등록 요청을 구현했습니다. 기존 전체 이름 정규식은 제거했습니다. Apple Watch가 연결 주소로 discoverable인지와 random address가 유지되는지는 아직 이 기기에서 확인하지 않았습니다.
+- Android `InCallService`는 API 34부터 실제 available `CallEndpoint` 목록과 `requestCallEndpointChange`를 제공합니다. 요청 시 API가 반환한 endpoint만 사용합니다. WatchLink는 그 목록 ID만 허용합니다. Galaxy call test는 남아 있습니다.
+- Android `TelephonyManager.isEmergencyNumber`는 현 locale, SIM, Android database, modem, network 또는 defaults에 따라 known emergency number를 식별합니다. 사용 가능한 정보가 없거나 API 호출이 실패하는 경우를 완벽히 판정한다고 주장하지 않습니다. WatchLink는 추가로 `*`/`#`를 막고 Galaxy 다이얼러에서 사용자가 직접 발신하도록 둡니다.
+- Android `RemoteInput.isDataOnly` 및 `getAllowFreeFormInput`을 확인했습니다. 일반 텍스트 답장에는 자유 입력을 허용하는 text input만 사용합니다.
+- Apple HealthKit background delivery에는 `com.apple.developer.healthkit.background-delivery` entitlement와 `HKObserverQuery` 설정이 필요합니다. WatchLink target은 사용자 opt-in, 시간 단위 observer와 재연결 시 anchor 재조회 경로를 추가했습니다. signing profile의 entitlement, watchOS 전달 시각, Galaxy Health Connect 결과는 실기기에서 확인해야 하므로 V5 H10은 부분 구현입니다.
+
+공식 참고 자료
+
+- [Android Companion device pairing](https://developer.android.com/develop/connectivity/bluetooth/companion-device-pairing)
+- [Android Bluetooth LE background guidance](https://developer.android.com/develop/connectivity/bluetooth/ble/background)
+- [Android InCallService](https://developer.android.com/reference/android/telecom/InCallService)
+- [Android TelephonyManager emergency number API](https://developer.android.com/reference/android/telephony/TelephonyManager#isEmergencyNumber(java.lang.String))
+- [Android RemoteInput](https://developer.android.com/reference/android/app/RemoteInput)
+- [Apple HealthKit background-delivery entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.healthkit.background-delivery)
+- [Apple HealthKit access and observer setup](https://developer.apple.com/documentation/xcode/configuring-healthkit-access)
+
 Cross Android `CrossBleServer.kt` has additional bonded-peer and per-install identity checks that WatchLink v1 does not yet implement at the Android BLE-link layer. WatchLink has app-layer ECDH/SAS/AES-GCM and single connection handling, but its trusted key and dedup records are not a durable cross-path delivery database. Treat this as a security and resilience gap for the next implementation iteration.

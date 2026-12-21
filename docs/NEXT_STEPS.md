@@ -1,30 +1,30 @@
 # 다음 실행 순서
 
-## 워치 도착 전
+## 현재 로컬 빌드
 
-1. 프로젝트 루트에서 `./scripts/test.sh`를 실행해 Android, watchOS, iOS peer, Swift protocol 및 Python relay/transport test를 모두 통과시킵니다.
-2. Android debug APK를 Galaxy에 설치합니다. 실제 알림/전화/건강 데이터 권한은 테스트할 때 필요한 것만 직접 허용합니다.
-3. Apple 개발 팀으로 iPhone app signing을 설정한 뒤 `WatchLinkTestPeer.xcodeproj`를 iPhone 13 mini에 실행합니다.
-4. iPhone peer에서 Galaxy 검색을 누르고 Android app이 광고 중인지 확인합니다.
-5. 양쪽 6자리 SAS가 같을 때만 각 기기에서 승인합니다. iPhone peer의 ping ACK가 돌아오는지 확인합니다.
-6. 한 개의 비민감 테스트 앱 알림을 발생시켜 peer에 표시되는지 확인합니다. 실사용 KakaoTalk/SMS 전에 테스트 앱을 사용합니다.
+- V5 83개 기능과 V7 Compose 디자인을 유지했습니다. 호환성 화면도 83개 항목을 표시합니다.
+- `./scripts/test.sh`가 Android 65개 테스트, watchOS/iOS generic compile, Swift 35 fixtures, Python 11개 테스트를 통과했습니다.
+- 워치에서 실제 HealthKit 운동 세션을 사용자가 시작·종료하고, 심박을 연결된 Galaxy에 최대 5초 간격으로 보냅니다. 운동은 HealthKit에 저장됩니다.
+- 운동 경로는 별도 선택과 Galaxy Health Connect 권한 뒤 수동 전송합니다. 선택 기간의 유효 좌표를 최대 64개로 제한하고 자동 동기화에서는 좌표를 보내지 않습니다.
+- 과거 건강 기록 수동 동기화는 7일 기본값과 30일 선택 범위를 제공합니다. 7일과 30일 HealthKit 증분 anchor를 분리했습니다. 실제 데이터 provider에서의 결과는 실기기에서 확인해야 합니다.
+- 워치에서 Galaxy 원본 알림을 미루거나 지울 수 있습니다.
+- 실제 Galaxy와 Apple Watch Series 7이 없어 센서, BLE background 동작, Health Connect 권한, 경로 반영 및 Samsung Health 표시는 아직 검증하지 않았습니다.
 
-USB 경로 조사에서는 현재 Apple Watch Companion의 public `NO_ROOT_USB.md`가 unrooted Samsung `SM-S931B`와 외장 RTL8761B/BU dongle에서 Watch discovery를 보고한다는 점을 확인했습니다. 이는 하나의 upstream discovery claim입니다. full Series 7 GPS setup과 사용자의 Galaxy 모델은 확인되지 않았고 WatchLink는 dongle protocol을 구현하지 않았습니다. 호환성이 확인되기 전에 USB adapter를 구매하지 마세요.
+## WatchLink를 실제 Galaxy+Series 7에서 시험
 
-이 경로는 Galaxy와 iPhone BLE + WatchLink protocol 확인입니다. Series 7 GPS 실기기 또는 Apple Watch 초기 설정의 대체가 아닙니다.
+1. Android debug APK [`app-debug.apk`](../android/app/build/outputs/apk/debug/app-debug.apk)를 Galaxy에 설치하고 필요한 알림 권한을 직접 선택합니다.
+2. Apple Watch를 소유자의 iPhone으로 정상 설정합니다. WatchLink는 이 첫 Apple 설정을 대체하지 않습니다.
+3. Mac Xcode에서 `WatchLinkWatch` target의 개발 팀·bundle identifier·entitlements를 점검하고 Apple Watch를 실기기 대상으로 서명·설치합니다. 현재 WatchLink watchOS 앱은 App Store에 배포되어 있지 않습니다.
+4. Apple Watch 앱에서 WatchLink를 열고 Galaxy 앱의 연결 서비스를 시작합니다. 양쪽 6자리 SAS가 같을 때만 각각 승인합니다.
+5. 먼저 워치 실제 운동의 시작·일시정지·종료 및 HealthKit 저장을 시험합니다. 이후 경로 포함 수동 동기화, Galaxy Health Connect 권한, Apple Watch route와 Samsung Health 표시를 각각 확인합니다. 알림 지우기, call-log/SIM 동의, SMS compose, Clock handoff, CSV, 배터리 알림과 위젯도 확인합니다. SIM 통화 음성 전송이나 Apple Watch 기본 페이스 변경은 이 기능에 포함되지 않습니다.
+6. iPhone `WatchLinkTestPeer`는 선택 개발 도구입니다. Galaxy GATT protocol만 별도로 확인할 때 쓰며 Apple Watch 시험을 대체하지 않습니다.
 
-## 워치 도착 후
+## 참고할 경계
 
-1. Series 7의 모델 식별자, GPS/Cellular, watchOS build, 배터리를 확인합니다.
-2. 소유자의 Apple Account로 Apple Watch 공식 설정을 먼저 완료하고 정상 activation/lock 상태를 유지합니다.
-3. Xcode에서 `WatchLinkWatch`를 선택하고 개인 bundle identifier와 Apple development team을 설정합니다.
-4. Series 7에 설치한 뒤 WatchLink에서 BLE 광고를 하는 Galaxy와 연결하고 SAS를 양쪽에서 직접 비교합니다.
-5. 통화/건강/알림을 각각 별도 테스트합니다. 전화 제어 성공을 통화 음성 성공으로 기록하지 않습니다.
-6. iPhone 전원 끄기/일상 분리 테스트는 기본 BLE 앱 경로와 relay 경로를 분리해 관찰합니다.
-
-## 필요 조건
-
-- 실제 iPhone과 Galaxy는 직접 페어링 또는 네트워크로 같은 공간에 있어야 합니다.
-- iPhone peer의 물리 기기 설치에는 Apple signing 팀/서명 구성이 필요할 수 있습니다.
-- APNs에는 relay 운영 환경, push entitlement, 앱 ID/App Group 및 Apple 계정 조건이 필요합니다. 현재 local stub은 이를 대체하지 않습니다.
-- Apple Watch Companion upstream과 AWACTIWOW는 연구 참고 자료이며 코드 통합 대상이 아닙니다.
+- Apple Watch Companion의 공개 USB 문서에는 특정 Samsung SM-S931B와 RTL8761B/BU dongle discovery 사례가 있습니다. Series 7 GPS 전체 설정을 입증하지 않았고 WatchLink에는 해당 protocol 경로가 구현되어 있지 않습니다. 장치 조합이 확인되기 전 USB dongle을 구매할 근거로 쓰지 않습니다.
+- APNs 원거리 전달은 서버와 Apple Push credential이 없어 연결되지 않았습니다. 읽음 확인은 Android 알림 API가 원본 메시지 읽음 상태를 제공하지 않아 구현하지 않았습니다.
+- Apple Watch 기본 face 설치·공유는 일반 watchOS 앱이 다른 앱의 face artifact를 임의 설치할 공개 API가 없습니다. WatchLink 내부 preview만 편집합니다.
+- 수면 단계는 HealthKit category sample별로 보존하며, 겹침/삭제를 처리하는 밤 단위 합치기는 아직 없습니다.
+- C09 앱 간 인터넷 통화에는 네트워크 중계, 인증, signaling 및 두 플랫폼 음성 스택이 필요합니다. C10 SIM HFP route는 일반 watchOS 앱의 공개 통신 경로가 없습니다.
+- 공개 v0.6.4 Release와 로컬 v0.7.6은 Android debug signer를 사용합니다. Play Store 배포에는 별도의 적합한 release signing key가 필요합니다.
+- 통화 오디오(HFP)와 Galaxy SIM의 Watch 자체 audio path는 BLE GATT 구현으로 제공되지 않습니다.

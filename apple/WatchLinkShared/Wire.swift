@@ -1,5 +1,61 @@
 import Foundation
 
+struct NotificationSnapshotReconciler {
+    private(set) var snapshotID: String?
+    private var startedAt = Date.distantPast
+    private var observedKeys = Set<String>()
+
+    mutating func begin(_ id: String, at date: Date = Date()) -> Bool {
+        guard !id.isEmpty, id.utf8.count <= 80 else { return false }
+        snapshotID = id
+        startedAt = date
+        observedKeys.removeAll(keepingCapacity: true)
+        return true
+    }
+
+    @discardableResult
+    mutating func observe(key: String, snapshotID id: String?) -> Bool {
+        guard let id, id == snapshotID, !key.isEmpty else { return false }
+        observedKeys.insert(key)
+        return true
+    }
+
+    mutating func finish(_ id: String, existing: [String: Date]) -> Set<String>? {
+        guard id == snapshotID else { return nil }
+        let stale = Set(existing.compactMap { key, postedAt in
+            observedKeys.contains(key) || postedAt >= startedAt ? nil : key
+        })
+        snapshotID = nil
+        startedAt = .distantPast
+        observedKeys.removeAll(keepingCapacity: true)
+        return stale
+    }
+}
+
+enum SettingsRevisionPolicy {
+    static func next(previous: Int, now: Int) -> Int { max(previous + 1, now, 1) }
+
+    static func accepts(origin: String, expectedOrigin: String, revision: Int,
+                        lastAccepted: Int, now: Int) -> Bool {
+        origin == expectedOrigin && revision > lastAccepted && revision > 0 && revision <= now + 60_000
+    }
+}
+
+enum WorkoutLiveSamplePolicy {
+    private static let activities: Set<String> = ["walking", "running", "cycling", "other"]
+
+    static func accepts(activity: String, heartRateBpm: Int?, timestampMs: Int64, nowMs: Int64) -> Bool {
+        guard activities.contains(activity), timestampMs > 0,
+              timestampMs <= nowMs + 60_000, nowMs - timestampMs <= 30_000 else { return false }
+        return heartRateBpm.map { (30...240).contains($0) } ?? true
+    }
+
+    static func shouldTransmit(lastSentMs: Int64?, nowMs: Int64) -> Bool {
+        guard let lastSentMs else { return true }
+        return nowMs - lastSentMs >= 5_000
+    }
+}
+
 enum Wire {
     static let service = UUID(uuidString: "8b376f92-38d0-4ff8-99eb-6f6b7e604a51")!
     static let phoneRX = UUID(uuidString: "78e620f6-b202-4a90-b79b-9f7e40fa8cb0")!
@@ -7,10 +63,10 @@ enum Wire {
     static let maxBytes = 8192
     private static let knownTypes: Set<String> = [
         "hello", "secure", "ping", "ack", "result", "error",
-        "notification", "notification_remove", "reply", "snooze",
+        "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "workout_live",
         "call_state", "call_command", "unpair", "health", "health_ack", "battery",
         "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
-        "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command"
+        "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command", "message_compose", "call_history_snapshot", "timer_request", "phone_battery"
     ]
 
     static func message(_ type: String, _ payload: [String: Any] = [:], ttlMs: Int? = nil) -> [String: Any] {

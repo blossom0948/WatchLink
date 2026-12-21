@@ -9,8 +9,13 @@ class ProtocolTest {
     @Test fun dialRequestAcceptsPhoneCharactersAndBlocksEmergencyNumbers() {
         assertEquals("+821012345678", DialRequestNotifier.normalizeNumber("+82 10-1234-5678"))
         assertNull(DialRequestNotifier.normalizeNumber("119"))
+        assertNull(DialRequestNotifier.normalizeNumber("112"))
         assertNull(DialRequestNotifier.normalizeNumber("12"))
         assertNull(DialRequestNotifier.normalizeNumber("010ABC1234"))
+        assertNull(DialRequestNotifier.normalizeNumber("*67 01012345678"))
+        assertNull(DialRequestNotifier.normalizeNumber("#31#+821012345678"))
+        assertNull(DialRequestNotifier.normalizeNumber("+82+1012345678"))
+        assertEquals("01012345678", DialRequestNotifier.normalizeNumber("010 1234 5678"))
     }
 
     @Test fun fragmentsRoundTripOutOfOrder() {

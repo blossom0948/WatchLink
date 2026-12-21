@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "fixture-notification-dismiss-34",
+  "type": "notification_dismiss",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "key": "com.example.app|sample-tag|42|user"
+  }
+}

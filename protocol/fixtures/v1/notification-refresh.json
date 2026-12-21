@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "id": "fixture-notification-refresh-36",
+  "type": "notification_refresh",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {}
+}

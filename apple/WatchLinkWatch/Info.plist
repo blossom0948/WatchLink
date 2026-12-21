@@ -24,6 +24,12 @@
 	<string>Galaxy의 WatchLink 앱과 연결합니다.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>사용자가 허용한 걸음 수, 심박, 이동 거리, 활동 칼로리, 혈중 산소, 수면 및 운동 기록을 Galaxy에 동기화합니다.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>사용자가 시작하고 종료하는 운동 세션과 Apple Watch가 측정한 운동 기록을 건강 앱에 저장합니다.</string>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

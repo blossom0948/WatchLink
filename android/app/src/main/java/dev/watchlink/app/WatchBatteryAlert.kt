@@ -13,10 +13,15 @@ internal object WatchBatteryAlertPolicy {
     const val LOW_LEVEL = 15
     const val RESET_LEVEL = 22
 
-    fun shouldRearm(level: Int, charging: Boolean?): Boolean = charging == true || level >= RESET_LEVEL
+    fun lowThreshold(configured: Int): Int = configured.coerceIn(5, 30)
+    fun resetThreshold(configured: Int): Int = lowThreshold(configured) + (RESET_LEVEL - LOW_LEVEL)
 
-    fun shouldAlert(level: Int, charging: Boolean?, alertAlreadyActive: Boolean): Boolean =
-        level <= LOW_LEVEL && charging == false && !alertAlreadyActive
+    fun shouldRearm(level: Int, charging: Boolean?, resetAt: Int = RESET_LEVEL): Boolean =
+        charging == true || level >= resetAt.coerceIn(12, 37)
+
+    fun shouldAlert(level: Int, charging: Boolean?, alertAlreadyActive: Boolean,
+                    threshold: Int = LOW_LEVEL): Boolean =
+        level <= lowThreshold(threshold) && charging == false && !alertAlreadyActive
 }
 
 internal object WatchBatteryAlert {
@@ -26,7 +31,10 @@ internal object WatchBatteryAlert {
     private const val ALERT_ACTIVE_KEY = "watch_battery_low_alert_active"
     fun onBatteryUpdate(context: Context, level: Int, charging: Boolean?) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (WatchBatteryAlertPolicy.shouldRearm(level, charging)) {
+        val threshold = WatchBatteryAlertPolicy.lowThreshold(
+            prefs.getInt("watch_battery_low_threshold", WatchBatteryAlertPolicy.LOW_LEVEL),
+        )
+        if (WatchBatteryAlertPolicy.shouldRearm(level, charging, WatchBatteryAlertPolicy.resetThreshold(threshold))) {
             prefs.edit().putBoolean(ALERT_ACTIVE_KEY, false).apply()
             return
         }
@@ -34,6 +42,7 @@ internal object WatchBatteryAlert {
                 level,
                 charging,
                 prefs.getBoolean(ALERT_ACTIVE_KEY, false),
+                threshold,
             )
         ) return
         if (Build.VERSION.SDK_INT >= 33 &&

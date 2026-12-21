@@ -1,0 +1,749 @@
+[
+  {
+    "id": "LINK01",
+    "title": "앱 페어링·자동 검색",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK02",
+    "title": "블루투스 재연결",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Android GATT disconnect schedules a guarded advertisement restart and transient advertiser errors use bounded backoff; unsupported/oversized advertising stops with an error. Watch CoreBluetooth state restoration and known-peer reconnect are enabled. Automated policy tests cover stale restart guards and retry timing. OEM radio and physical reconnect timing remain unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh + generic watchOS device compile · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK03",
+    "title": "연결 방식 선택·상태 진단",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Status now reports only the implemented BLE path. Relay, ACK latency and real device transitions are absent. Show BLE and its last-seen/error data without claiming an internet path.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK04",
+    "title": "블루투스-only 오프라인",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK05",
+    "title": "자동 백그라운드 연결",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Force-stop and watchOS scheduler restrictions cannot be overridden by an ordinary app. Foreground-service status and best-effort Apple background tasks.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK06",
+    "title": "원거리 인터넷 연동",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "현재 실제 앱 경로와 별도 통신망 기능의 구현 수준이 다릅니다. BLE에서 가능한 기능만 사용하고 네트워크 미구현 상태를 표시합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+  },
+  {
+    "id": "LINK07",
+    "title": "BLE↔인터넷 자동 전환",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Python transport harness is not wired into Android/watchOS and has no durable production outbox. BLE-only nearby delivery until native relay integration is complete.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+  },
+  {
+    "id": "LINK08",
+    "title": "GPS 워치 인터넷 연결 공유",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "GPS Apple Watch has no LTE modem. Hotspot behavior is an internet/network path, not a BLE feature. Use a nearby phone hotspot if supported. No guarantee from the watch alone.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+  },
+  {
+    "id": "LINK09",
+    "title": "기기 등록 해제·재등록",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Local pairing reset exists, but relay revocation and durable queue cleanup are not applicable yet. Reset WatchLink trust while leaving Apple’s official pairing untouched.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+  },
+  {
+    "id": "LINK10",
+    "title": "Force-stop 이후 무조건 실행",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
+    "limitation": "Android force-stop deliberately suppresses app background work. User opens WatchLink again.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+  },
+  {
+    "id": "N01",
+    "title": "앱별 알림 선택/검색",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N02",
+    "title": "알림 제목·본문·앱 아이콘",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "NotificationBridge.kt · WatchLinkManager.swift · NotificationReplyPolicy.kt",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N03",
+    "title": "사진 알림·첨부 미리보기",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "Android sends only EXTRA_PICTURE at a strict small BLE size. Other attachment types are not read. Deliver title/body without an image.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N04",
+    "title": "알림 새로고침·취소·그룹화",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift · WatchLinkWatchApp.swift · NotificationSnapshotReconciler",
+    "requirements": "Android notification-listener access · per-app opt-in · authenticated BLE",
+    "limitation": "Watch can manually request a bounded active-notification snapshot. The WatchLink list reconciles only after a matching completed snapshot, mirrors source removal and supports source-backed dismissal. The native Apple notification center remains unavailable to this app.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → grouped WatchLink UI"
+  },
+  {
+    "id": "N05",
+    "title": "빠른 답장 편집",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N06",
+    "title": "자유 입력/음성 받아쓰기 답장",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "Watch text entry exists. Dictation availability depends on watchOS language, keyboard and device settings. Use on-watch text input or quick replies.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N07",
+    "title": "알림 미루기·지우기",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift · notification_dismiss",
+    "requirements": "Android notification-listener access · app allowlist · authenticated BLE",
+    "limitation": "Watch can ask the Galaxy to snooze an active mirrored notification or cancel it through NotificationListenerService. Galaxy OS removal is mirrored back. Read receipts remain unsupported.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE"
+  },
+  {
+    "id": "N08",
+    "title": "메시지 실제 읽음 처리",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "No generic Android API confirms an original app message was read. Label local dismissal separately from source read state.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N09",
+    "title": "새 메시지 작성/수신자 선택",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/MessageRequestNotifier.kt · apple/WatchLinkWatch/WatchLinkWatchApp.swift · WatchLinkManager.swift",
+    "requirements": "Shared contact · paired BLE · Galaxy notification permission · installed SMS app",
+    "limitation": "Watch text entry and explicit confirmation open Android ACTION_SENDTO with recipient/body from a privacy-minimized notification. User must tap the Galaxy notification and send in the SMS app. Third-party app integration and carrier delivery receipt are not available.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · encrypted BLE → Android notification → SMS compose"
+  },
+  {
+    "id": "N10",
+    "title": "순정 워치 알림 센터 표시",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "WatchLink-owned UserNotifications are separate from Apple’s native system notification mirroring. Show mirrored items inside WatchLink.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+  },
+  {
+    "id": "N11",
+    "title": "하루 종일 즉시 알림",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
+    "limitation": "APNs credentials, production relay and delivery measurements are not present. Use BLE while connected and mark remote delivery unavailable.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · APNs + BLE"
+  },
+  {
+    "id": "C01",
+    "title": "수신 전화 상태·발신자",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "The broad selector and global disassociation were removed. After SAS authentication, a user-consented CDM request filters on the current BLE peer MAC only. Existing associations count only on exact address match. Keep call controls disabled until a valid device association and Telecom binding exist.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C02",
+    "title": "워치 수락/거절/종료",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "Answer/reject/end code exists but the wearable association and actual Galaxy SIM call path have not been reproduced. Use the Galaxy native dialer and call screen.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C03",
+    "title": "워치 직접 번호 입력 발신",
+    "status": "PARTIAL",
+    "scope": "DialRequestNotifier.kt · ProtocolTest.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "Watch now asks for confirmation. Galaxy opens a dialer handoff, and Android rejects service codes and recognized emergency numbers. No automatic CALL_PHONE path is enabled. Galaxy ACTION_DIAL requires a second confirmation before the user places the call.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C04",
+    "title": "연락처 선택/즐겨찾기",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "Contacts are user-selected and limited to 20. Watch-side request now has a confirmation dialog. Open the Galaxy phone app for contact selection and final call.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C05",
+    "title": "최근 통화·통화 중 대기",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallHistoryFeature.kt · MainActivity.kt · apple/WatchLinkWatch/WatchLinkManager.swift · WatchLinkWatchApp.swift",
+    "requirements": "User-granted READ_CALL_LOG · paired BLE to share · active Galaxy call for Telecom state",
+    "limitation": "Galaxy-only recent-call lookup covers at most 10 entries from the last 7 days after a user request. Sharing is a separate tap and watch callbacks still use the existing Galaxy dialer confirmation. Android distribution policies may restrict call-log permission; this direct APK build has no Play approval. Call waiting state remains bounded by Telecom/OEM behavior and is unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · call log provider + encrypted BLE"
+  },
+  {
+    "id": "C06",
+    "title": "듀얼 SIM/계정 선택",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/PhoneAccountSelection.kt · MainActivity.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "User-granted READ_PHONE_STATE · available Telecom phone accounts · Galaxy dialer",
+    "limitation": "User can choose one call-capable account. Watch dial requests include the chosen EXTRA_PHONE_ACCOUNT_HANDLE in ACTION_DIAL; dialer/OEM may ignore the hint and show its own SIM prompt. No call is placed automatically.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → ACTION_DIAL"
+  },
+  {
+    "id": "C07",
+    "title": "통화 출력 기기 표시/변경",
+    "status": "PARTIAL",
+    "scope": "CallBridge.kt · CallEndpointPolicy.kt · MainActivity.kt · WatchLinkManager.swift · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "Android 14+ exposes currently available endpoints. WatchLink now requests a switch using an endpoint supplied by Telecom. Physical route results are untested. Use the Galaxy in-call screen. Older Android shows current route only.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C08",
+    "title": "워치 마이크·스피커 SIM 통화(직접)",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "A BLE GATT link is not a cellular HFP audio endpoint. Android app audio capture is restricted. Use Galaxy speaker, earpiece or an ordinary supported Bluetooth headset.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C09",
+    "title": "두 앱 사이 실제 인터넷 통화",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "No VoIP session or CallKit/AVAudioSession implementation exists. Use a separately supported VoIP app on both devices.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C10",
+    "title": "기존 SIM 음성 외장 HFP bridge",
+    "status": "RESEARCH",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "External HFP hardware and Linux bridge are research only and outside the current no-equipment build. Use a standard Bluetooth headset connected to Galaxy.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C11",
+    "title": "셀룰러 워치 독립통화",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "The target Series 7 GPS model has no cellular modem. Use Galaxy cellular service or a supported Cellular watch model with carrier plan.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "C12",
+    "title": "순정 워치 Phone·Messages 앱을 Galaxy와 동일 계정/번호로 동기화",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/CallBridge.kt · DialRequestNotifier.kt · WatchLinkWatchApp.swift",
+    "requirements": "Android Telecom role/association and permission · an active cellular call · authenticated BLE",
+    "limitation": "Third-party apps cannot write arbitrary data into Apple native Phone or Messages databases. WatchLink’s own call and notification views.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE → Android Telecom · 통화 오디오 미전송"
+  },
+  {
+    "id": "H01",
+    "title": "걸음 수/거리",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "HealthKit/Health Connect 구현이 있어도 사용자의 기록, 권한, 데이터 제공자별 실기기 결과는 별도입니다. 권한이 허용된 현재 샘플만 수동 동기화하고 출처와 유형을 유지합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H02",
+    "title": "심박수·안정 시 심박",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "HealthKit/Health Connect 구현이 있어도 사용자의 기록, 권한, 데이터 제공자별 실기기 결과는 별도입니다. 권한이 허용된 현재 샘플만 수동 동기화하고 출처와 유형을 유지합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H03",
+    "title": "실시간 심박/운동",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · WatchLinkManager.swift · android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · WatchWorkoutLivePolicy.kt",
+    "requirements": "User-started HealthKit workout session · workout-processing background mode · HealthKit share permission · active authenticated BLE for live Galaxy display",
+    "limitation": "User chooses walking, running, cycling or other, then explicitly starts/stops a real Apple Watch workout. HealthKit saves the finished session. Live BPM is range checked, TTL limited and sent at most every 5 seconds. It is not persisted in Health Connect. No fake sensor/session data. Sensor and OEM display remain unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HKWorkoutSession → BLE"
+  },
+  {
+    "id": "H04",
+    "title": "활동 칼로리·VO2 max",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "HealthKit/Health Connect 구현이 있어도 사용자의 기록, 권한, 데이터 제공자별 실기기 결과는 별도입니다. 권한이 허용된 현재 샘플만 수동 동기화하고 출처와 유형을 유지합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H05",
+    "title": "수면 시간·단계",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "Sleep samples are stored per HealthKit category sample, not merged into a night session. Show per-sample records until overlap and stage merging is tested.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H06",
+    "title": "운동 종류·시간·경로",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · ExerciseRoutePolicy.kt",
+    "requirements": "HealthKit workout/route read access · Health Connect exercise-session and separate route-write permissions · user-initiated sync · authenticated BLE",
+    "limitation": "Route transfer is a separate opt-in on the Watch. Valid in-session locations are sorted and downsampled to 64 points. Route-less updates skip a session when WatchLink has recorded writing its route. External Health Connect route preservation and Samsung Health presentation need physical testing. Automatic sync omits location.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit route query → BLE → Health Connect ExerciseRoute"
+  },
+  {
+    "id": "H07",
+    "title": "SpO2 기록",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "Source samples depend on the actual watch model and health authorization. Report unsupported or unavailable rather than synthesizing SpO2.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H08",
+    "title": "ECG·손목 온도",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · WatchLinkWatchApp.swift",
+    "requirements": "HealthKit read permission · ECG support in model and region",
+    "limitation": "WatchLink can show Apple HealthKit’s latest ECG classification for 30 days on the Watch. It does not diagnose or transfer the waveform. Series 7 has no wrist-temperature sensor. Real permissions and ECG presence need physical testing.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit local display"
+  },
+  {
+    "id": "H09",
+    "title": "HRV",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · WatchLinkWatchApp.swift",
+    "requirements": "HealthKit read permission · available SDNN samples",
+    "limitation": "WatchLink reads the latest 30-day HealthKit SDNN sample on the Watch and shows its timestamp in milliseconds. It does not convert to Health Connect RMSSD or send it to Galaxy. Permission and sample availability require physical verification.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit local display"
+  },
+  {
+    "id": "H10",
+    "title": "자동 건강 동기화",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · WatchLinkManager.swift · WatchLink.entitlements",
+    "requirements": "User opt-in · HealthKit Background Delivery entitlement · BLE pair · Galaxy Health Connect permissions",
+    "limitation": "User-controlled HKObserverQuery background delivery requests hourly notifications and runs the existing ACK-gated sync when paired. Reconnect retries from the last committed anchor. watchOS can defer or throttle wakeups; entitlement provisioning and device behavior remain unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit observer → BLE → Health Connect"
+  },
+  {
+    "id": "H11",
+    "title": "건강 증분·삭제·중복 방지",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "Per-type HealthKit anchors advance only after all Health Connect ACKs. After connection loss the in-memory batch is dropped while the anchor remains unchanged, so an automatic sync on reconnect re-queries it. Sleep samples remain individual stage records rather than a merged night.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H12",
+    "title": "삼성 헬스 최종 반영",
+    "status": "NOT_TESTED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "A Health Connect write acknowledgement is not proof of Samsung Health display. No physical Samsung Health check was run. Keep a WatchLink dashboard and report Health Connect as destination only.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H13",
+    "title": "삼성 Health Data SDK 직접 쓰기",
+    "status": "RESEARCH",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "Samsung Health Data SDK partner access and approved type coverage are not verified. Use public Health Connect APIs.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+  },
+  {
+    "id": "H14",
+    "title": "과거 기록 동기화/내보내기",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthSyncWindowPolicy.kt · HealthRecordExporter.kt",
+    "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
+    "limitation": "Watch offers an explicit 7-day default or 30-day manual sync, with separate HealthKit anchors, plus user-selected local CSV export for up to 30 days. Export includes only granted types. Older history, provider behavior and Samsung Health presentation remain bounded or physically unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect / local CSV"
+  },
+  {
+    "id": "D01",
+    "title": "워치 배터리/충전 상태",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D02",
+    "title": "Galaxy/Watch 저전력·충전 완료 안내",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · WatchBatteryAlert.kt · apple/WatchLinkWatch/WatchLinkManager.swift · WatchLinkWatchApp.swift",
+    "requirements": "Android battery-change broadcast · authenticated BLE · WatchLink notification permission",
+    "limitation": "Galaxy charge percentage, charging and full status are forwarded to WatchLink. Watch low/full notices are scheduled once per cycle. Galaxy's Watch low-battery threshold can be set from 5–30% with a 7-point recovery band. Real charge transitions and notifications need physical validation.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · encrypted BLE phone_battery + battery"
+  },
+  {
+    "id": "D03",
+    "title": "워치·휴대폰 찾기",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D04",
+    "title": "음악 재생·정지·이전/다음",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D05",
+    "title": "미디어 제목·앨범 이미지·볼륨",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "Active MediaSession metadata, playback state, bounded artwork and AudioManager music volume are sent to WatchLink. MediaSession access and real player results remain unverified. Use the Galaxy media notification when access is denied.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D06",
+    "title": "워치 카메라 셔터",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D07",
+    "title": "원격 카메라 미리보기/타이머/렌즈",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "CameraX foreground preview and 0/3/10-second shutter timer plus front/back lens selection exist. Remote Watch viewing is absent. Keep Galaxy camera in foreground and use WatchLink shutter.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D08",
+    "title": "기본 Samsung Camera 직접 원격 셔터",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "Samsung Camera remote shutter has no public generic third-party trigger. Use WatchLink CameraX.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D09",
+    "title": "캘린더 공유 및 일정 알림",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D10",
+    "title": "날씨·위치/도시",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "D11",
+    "title": "알람·타이머·할 일",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · WatchLinkManager.swift · android/app/src/main/java/dev/watchlink/app/TimerHandoff.kt · BleLinkService.kt",
+    "requirements": "Authenticated BLE · Galaxy notification permission · installed timer handler",
+    "limitation": "Watch timer runs locally. A WatchLink request posts a Galaxy notification. Tapping it invokes Android ACTION_SET_TIMER with the selected duration. Tasks and native Apple Clock alarm editing remain absent; Galaxy timer delivery needs physical validation.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · encrypted BLE → user-tapped Galaxy notification → AlarmClock intent"
+  },
+  {
+    "id": "D12",
+    "title": "배터리 위젯/complication",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/WatchBatteryWidgetProvider.kt · WatchBatteryWidgetPolicy.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Authenticated BLE battery report · Android AppWidget host",
+    "limitation": "Android home-screen widget shows recent WatchLink battery and charging status. It hides values older than 15 minutes. Apple Watch WidgetKit/ClockKit complication target is not implemented. Android widget policy tests pass; real launcher layouts need device review.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Galaxy/Series 7 physical NOT_RUN · BLE battery → Android widget"
+  },
+  {
+    "id": "D13",
+    "title": "내 앱 설정 동기화",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
+    "limitation": "Hide-content and reply template patches exist, but not all preferences have revisioned readback. Use the supported app-specific settings only.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+  },
+  {
+    "id": "S01",
+    "title": "워치 모델·OS·기기 정보",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "apple/WatchLinkWatch/WatchLinkManager.swift · android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · MainActivity.kt",
+    "requirements": "Authenticated BLE device-info report · public WKInterfaceDevice fields",
+    "limitation": "Reports Watch name, model/localized model, watchOS version, screen bounds and scale to Galaxy. UI shows only reported values and does not infer GPS/cellular or case finish. Physical Series 7 values remain unverified.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · encrypted BLE device_info"
+  },
+  {
+    "id": "S02",
+    "title": "워치페이스 추가/공유",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "No .watchface import flow exists. Apple controls face installation. Share an Apple Watch face through Apple’s official sharing flow.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S03",
+    "title": "시스템 워치페이스 목록/변경/사진 face",
+    "status": "RESEARCH",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "No public system face enumeration/change API is implemented. Upstream settings writes require separate license and device validation. Use Apple Watch face gallery.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S04",
+    "title": "시스템 밝기·AOD·햅틱 강도·소리",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "Ordinary watchOS app APIs do not expose system brightness, AOD, haptic intensity or system sound setters. Use Watch Settings.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S05",
+    "title": "손목·방향·24시간제",
+    "status": "RESEARCH",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "External reports of selected settings do not establish a supported WatchLink API. Use Watch Settings and retain research-only status.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S06",
+    "title": "방해금지·집중·Wi-Fi 시스템 설정",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "System Focus, DND and Wi-Fi settings are not controlled by WatchLink. Use Apple Watch Settings.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S07",
+    "title": "워치 앱 설치/삭제",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "Watch app install and removal are managed through Apple’s normal app installation flow. Install from the watch or paired iPhone using an approved signature.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S08",
+    "title": "OS 업데이트",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "watchOS update is managed by Apple’s system updater. Use the official Watch app or watchOS Settings.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S09",
+    "title": "Wallet/Apple Pay/삼성월렛 카드 이전",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "Wallet and Apple Pay use Apple account, issuer and secure-element controls. Use supported native wallet provisioning.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "S10",
+    "title": "순정 Find My",
+    "status": "OS_BLOCKED",
+    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
+    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
+    "limitation": "Find My depends on Apple Account and Apple services. Use Apple Find My or WatchLink’s nearby haptic request.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+  },
+  {
+    "id": "P01",
+    "title": "iPhone 공식 최초 활성화 및 설치",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Official initial activation remains an iPhone-owned system flow. Personal Team signing is time-limited. Use the owner’s compatible iPhone and Apple account.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P02",
+    "title": "초기 설정 뒤 Galaxy만 일상 휴대",
+    "status": "PARTIAL",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Daily Galaxy-only carry is a design target. The Series 7 GPS end-to-end link is not tested. Keep the iPhone available for official setup and recovery.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P03",
+    "title": "PC 보조 독립 활성화",
+    "status": "RESEARCH",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Upstream PC reports use other models, operating systems or controllers and are not reproduced here. Research only with a verified restore path and owner authentication.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P04",
+    "title": "순정 Galaxy USB-OTG 활성화",
+    "status": "PARTIAL",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Current app enumerates USB Host devices only. It does not run the upstream controller or watch setup protocol. Use USB diagnostics only. No activation claim.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P05",
+    "title": "Galaxy 단독 내장 BT 최초 설정/재설정",
+    "status": "RESEARCH",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Stock Android public APIs do not expose the required raw Bluetooth controller/setup path in this project. Official iPhone activation or a separately validated research host.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P06",
+    "title": "독립 활성화 후 App Store/앱 설치/재부팅",
+    "status": "RESEARCH",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "App Store installation and account authentication after independent setup are not verified on Series 7. Use official App Store flow on the activated watch.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P07",
+    "title": "이전 소유자 Activation Lock/계정 인증 우회",
+    "status": "OS_BLOCKED",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "Activation Lock bypass is prohibited and excluded. Previous owner removes it or Apple Support resolves ownership.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "P08",
+    "title": "GPS 모델 단독 LTE/없는 센서 추가",
+    "status": "OS_BLOCKED",
+    "scope": "docs/IPHONE_FREE_RESEARCH.md · docs/GALAXY_ONLY_SERIES7.md · scripts/doctor.sh",
+    "requirements": "model and OS-specific official setup · normal owner authentication · actual host/controller for research",
+    "limitation": "GPS hardware has no LTE modem. Software cannot add sensors. Use the Galaxy for network connectivity or buy an appropriately supported model.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 공식 설정 / 제한적 USB 진단"
+  },
+  {
+    "id": "R01",
+    "title": "APK 자동 업데이트 및 release sign",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/AppUpdateManager.kt · DiagnosticReport.kt · capability registry",
+    "requirements": "same signing identity for upgrades · user install approval · store or account requirements",
+    "limitation": "Downloader verifies release metadata and signer continuity. Debug builds are not release artifacts and installation is user-approved. Manual install of a correctly signed APK.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HTTPS Release API / 로컬 진단"
+  },
+  {
+    "id": "R02",
+    "title": "무료 Personal Team 장기 설치",
+    "status": "OS_BLOCKED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/AppUpdateManager.kt · DiagnosticReport.kt · capability registry",
+    "requirements": "same signing identity for upgrades · user install approval · store or account requirements",
+    "limitation": "Personal Team profiles expire and are not permanent distribution credentials. Use an appropriate paid account or supported store route.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HTTPS Release API / 로컬 진단"
+  },
+  {
+    "id": "R03",
+    "title": "워치 App Store/TestFlight·Google Play",
+    "status": "NOT_IMPLEMENTED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/AppUpdateManager.kt · DiagnosticReport.kt · capability registry",
+    "requirements": "same signing identity for upgrades · user install approval · store or account requirements",
+    "limitation": "Store signing, health policy and app review work are not completed. Local test installation until all platform review requirements are met.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HTTPS Release API / 로컬 진단"
+  },
+  {
+    "id": "R04",
+    "title": "테스트/진단/개인정보 내보내기",
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/LocalDataEraser.kt · AppUpdateManager.kt · DiagnosticReport.kt",
+    "requirements": "same signing identity for upgrades · user install approval · system permission revocation in Android settings",
+    "limitation": "In-app deletion clears WatchLink preferences, pairing trust, Android Keystore identity, notification IDs, call-account choice, face-preview files and widget cache. Android permissions remain OS-managed, and WatchLink data on Apple Watch or user-selected export destinations must be removed separately.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Galaxy/Series 7 physical NOT_RUN · local data clear / OS settings for permissions"
+  },
+  {
+    "id": "R05",
+    "title": "기기별 기능 호환성 UI",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/FeatureInventory.kt · MainActivity.kt · scripts/generate_feature_inventory.py",
+    "requirements": "Feature inventory asset generated from this matrix · device-specific claims still require runtime evidence",
+    "limitation": "The app now shows all 83 IDs with search, status filters, requirements, implementation paths, limitations and verification evidence. BLE/HealthKit/device status is not promoted to tested without physical evidence.",
+    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · app inventory asset"
+  }
+]

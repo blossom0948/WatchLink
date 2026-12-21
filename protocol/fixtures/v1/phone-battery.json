@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "4cf179c1-b7dd-4e6d-a1e6-b1fc0c3c4a20",
+  "type": "phone_battery",
+  "timestamp": 1700000000000,
+  "payload": {
+    "level": 64,
+    "charging": true,
+    "observedAt": 1700000000000
+  }
+}

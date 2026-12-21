@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "fixture-workout-live-35",
+  "type": "workout_live",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "action": "sample",
+    "activity": "running",
+    "heartRateBpm": 142,
+    "sampleAtMs": 1700000000000
+  }
+}

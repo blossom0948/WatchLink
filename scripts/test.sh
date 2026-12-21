@@ -16,6 +16,7 @@ if [ -z "${JAVA_HOME:-}" ] && [ -x '/Applications/Android Studio.app/Contents/jb
 fi
 
 printf '%s\n' 'Building Android and running unit tests'
+(cd "$WATCHLINK_ROOT" && python3 scripts/generate_feature_inventory.py --check)
 (cd "$WATCHLINK_ROOT/android" && ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest --console=plain)
 
 printf '%s\n' 'Building watchOS app'

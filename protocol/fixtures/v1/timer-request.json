@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "2c60b955-8db9-4a56-af27-b7ae7bffb66c",
+  "type": "timer_request",
+  "timestamp": 1700000000000,
+  "ttlMs": 30000,
+  "payload": {
+    "seconds": 300
+  }
+}

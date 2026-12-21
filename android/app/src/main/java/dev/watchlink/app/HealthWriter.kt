@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.metadata.Device
@@ -62,7 +63,10 @@ class HealthWriter(private val context: Context) {
                 "activeCalories" -> client.deleteRecords(ActiveCaloriesBurnedRecord::class, emptyList(), listOf(clientId))
                 "oxygenSaturation" -> client.deleteRecords(OxygenSaturationRecord::class, emptyList(), listOf(clientId))
                 "sleepSession" -> client.deleteRecords(SleepSessionRecord::class, emptyList(), listOf(clientId))
-                "workout" -> client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(clientId))
+                "workout" -> {
+                    client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(clientId))
+                    WorkoutRouteWritePolicy.forget(context, id)
+                }
                 "restingHeartRate" -> client.deleteRecords(RestingHeartRateRecord::class, emptyList(), listOf(clientId))
                 "vo2Max" -> client.deleteRecords(Vo2MaxRecord::class, emptyList(), listOf(clientId))
                 else -> return "건강 항목 미지원"
@@ -73,9 +77,12 @@ class HealthWriter(private val context: Context) {
         val startMs = payload.optLong("startMs")
         val endMs = payload.optLong("endMs")
         val value = payload.optDouble("value")
+        val syncWindowDays = payload.optInt("syncWindowDays", 7)
         val now = System.currentTimeMillis()
         if (id.isBlank() || startMs <= 0 || endMs < startMs || endMs > now + 60_000 ||
-            startMs < now - 7L * 86_400_000 || !value.isFinite()) return "건강 기록 형식 오류"
+            !HealthSyncWindowPolicy.isSupported(syncWindowDays) ||
+            !HealthSyncWindowPolicy.isWithinWindow(startMs, now, syncWindowDays) ||
+            (kind != "workout" && !value.isFinite())) return "건강 기록 형식 오류"
         val permission = writePermission(kind) ?: return "건강 항목 미지원"
         if (permission !in client.permissionController.getGrantedPermissions()) return "Galaxy 건강 쓰기 권한 필요"
         val model = payload.optString("deviceModel", "unknown").take(80)
@@ -128,8 +135,42 @@ class HealthWriter(private val context: Context) {
             "workout" -> {
                 val exerciseType = HealthRecordMapping.exerciseType(payload.optString("exerciseType"))
                 val title = payload.optString("title", "운동").take(80)
+                val routePayload = payload.optJSONArray("routePoints")
+                if (payload.has("routePoints") && routePayload == null) return "운동 경로 형식 오류"
+                val hasRouteWritePermission = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in
+                    client.permissionController.getGrantedPermissions()
+                if (routePayload == null && WorkoutRouteWritePolicy.shouldSkipRouteLessUpdate(
+                        hasRouteWritePermission, WorkoutRouteWritePolicy.hasKnownRoute(context, id))) {
+                    return "Health Connect에 기존 운동 경로 보존 · 경로 없는 세션 갱신은 건너뜀"
+                }
+                val route = if (routePayload == null) null else {
+                    if (!hasRouteWritePermission)
+                        return "Galaxy 운동 경로 쓰기 권한 필요"
+                    if (routePayload.length() > ExerciseRoutePolicy.MAX_POINTS) return "운동 경로 좌표 수 오류"
+                    val points = (0 until routePayload.length()).map { index ->
+                        val point = routePayload.optJSONArray(index) ?: return "운동 경로 좌표 형식 오류"
+                        if (point.length() !in 3..4) return "운동 경로 좌표 형식 오류"
+                        val timeMs = point.optLong(0, -1L)
+                        val latitude = point.optDouble(1, Double.NaN)
+                        val longitude = point.optDouble(2, Double.NaN)
+                        val altitude = if (point.length() > 3 && !point.isNull(3))
+                            point.optDouble(3, Double.NaN) else null
+                        ExerciseRoutePoint(timeMs, latitude, longitude, altitude)
+                    }
+                    val normalized = ExerciseRoutePolicy.normalize(points, startMs, endMs)
+                        ?: return "운동 경로 좌표·시간 오류"
+                    ExerciseRoute(normalized.map { point ->
+                        ExerciseRoute.Location(
+                            time = Instant.ofEpochMilli(point.timestampMs),
+                            latitude = point.latitude,
+                            longitude = point.longitude,
+                            altitude = point.altitudeMeters?.let(Length::meters),
+                        )
+                    })
+                }
                 client.insertRecords(listOf(ExerciseSessionRecord(start, startZone, end, endZone,
-                    metadata, exerciseType, title)))
+                    metadata, exerciseType, title, exerciseRoute = route)))
+                if (route != null) WorkoutRouteWritePolicy.remember(context, id)
             }
             "restingHeartRate" -> {
                 val bpm = value.toLong()
