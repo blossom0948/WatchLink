@@ -16,7 +16,7 @@ Apple Watch Series 7과 Galaxy를 직접 연결하는 Android 앱과 독립 watc
 | 건강 기록 내보내기 | Health Connect 허용 기록 중 최근 30일을 사용자가 고른 로컬 CSV 파일로 저장 |
 | V7 local photo flow | Android Photo Picker, peer-scoped crop, delete, no broad media permission |
 | 앱 안 업데이트 확인·다운로드·설치 흐름 | 공개 Release 연결, APK 다운로드·SHA-256 확인 통과 |
-| 공개 Android Release | 0.6.4 · versionCode 10 |
+| 공개 Android Release | 0.7.6 · versionCode 17 |
 | V5 local 개발 버전 | 0.7.6 · versionCode 17 |
 | 새 Galaxy 화면 렌더 확인 | Android 에뮬레이터에서 홈 화면 캡처 확인 |
 | iPhone 13 mini 연결 | Xcode USB 페어링 및 실기기 화면 확인 |
@@ -103,7 +103,7 @@ ADB 연결을 쓰지 않으면 APK를 Galaxy로 옮겨 직접 설치할 수 있�
 
 Galaxy 앱의 **내 시계 → 설정 → 앱 업데이트**에서 새 버전을 직접 확인할 수 있고, 앱을 열 때 12시간 간격으로 확인합니다. 새 APK는 앱 안에서 내려받아 package ID, versionCode, 현재 설치본과의 서명 일치 여부를 검사한 뒤 Android `PackageInstaller`로 넘깁니다. 설치 승인과 최초의 **이 앱에서 설치 허용** 설정은 Android 시스템 화면에서 사용자가 직접 해야 합니다.
 
-업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.6.4 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.6.4)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
+업데이트 저장소는 [blossom0948/WatchLink](https://github.com/blossom0948/WatchLink)이며 [v0.7.6 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.7.6)에 APK를 게시했습니다. 새 APK는 최초 설치에 사용한 것과 같은 서명 키로 빌드되어야 합니다. 키가 다르면 앱이 업데이트를 중단합니다. 자세한 배포 형식과 제한은 [앱 업데이트 안내](docs/APP_UPDATES.md)에 있습니다.
 
 ### watchOS
 

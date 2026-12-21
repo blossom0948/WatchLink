@@ -4,7 +4,7 @@
 
 ## V5 마스터 구현 작업
 
-V5의 원문 83개 ID를 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)에 모두 기록하고 `work/v5-master-implementation` 로컬 브랜치에서 이어서 수정 중입니다. 이 브랜치는 공개하지 않았고 v0.6.4 릴리스와 main을 보존합니다.
+V5의 원문 83개 ID를 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)에 모두 기록했습니다. 완료한 코드와 문서는 공개 `main`의 `68f92fc` 커밋에 반영했고 Android APK와 source ZIP을 [v0.7.6 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.7.6)에 게시했습니다.
 
 - 통화 동반 기기 판정은 아무 association이나 인정하던 코드에서 현재 BLE peer 주소가 등록 주소와 일치해야 하는 방식으로 바꿨습니다. 전체 association을 한 번에 삭제하던 버튼도 제거했습니다. 6자리 SAS로 인증된 현재 BLE peer 주소만 Android Companion Device filter에 넣어 시스템 동의 화면을 엽니다. Apple Watch가 해당 주소로 discovery될지 실기기 재현은 남아 있으며 등록 주소가 정확히 일치하지 않으면 통화 조작은 비활성입니다.
 - 워치 발신은 워치 확인 대화상자와 Android 긴급 번호 확인을 거쳐 `ACTION_DIAL`로 넘깁니다. WatchLink가 자동 발신하지 않습니다. 전화번호 문자열의 `*`/`#` 서비스 코드는 차단합니다.
@@ -19,7 +19,7 @@ V5의 원문 83개 ID를 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)에 모두 기록
 
 H03 실제 workout session, H06 경로 opt-in, N07 Galaxy 원본 알림 지우기, N04 수동 알림 새로고침을 추가했습니다. HealthKit 운동은 사용자가 워치에서 시작·종료하고, 실시간 심박은 활성 BLE가 있을 때 최대 5초 간격으로만 Galaxy 화면에 표시합니다. H06 경로는 선택한 7일 또는 30일 수동 동기화에서 최대 64개 점을 보냅니다. Health Connect `WRITE_EXERCISE_ROUTE` 권한은 별도이며 자동 동기화에는 경로를 넣지 않습니다. H14는 7일 기본·최대 30일 수동 기록 동기화, 기간별 HealthKit anchor와 30일 로컬 CSV 내보내기를 제공합니다. Android 로컬 데이터 삭제에 route-preservation ID 기록도 포함합니다.
 
-`./scripts/test.sh` 결과와 기기 부재는 [TEST_RESULTS.md](TEST_RESULTS.md)에 있습니다. 현재 로컬 개발 APK와 Watch target은 v0.7.6 · versionCode/build 17입니다. 공개 최신 릴리스 v0.6.4는 유지하며 새 public release, 전화 발신 또는 기기 reset은 하지 않았습니다. watchOS 결과는 generic simulator compile뿐이며 운동 센서 및 BLE 런타임은 미검증입니다.
+`./scripts/test.sh` 결과와 기기 부재는 [TEST_RESULTS.md](TEST_RESULTS.md)에 있습니다. 현재 로컬 APK와 Watch target은 v0.7.6 · versionCode/build 17이며 최신 공개 APK도 v0.7.6입니다. 전화 발신 또는 기기 reset은 하지 않았습니다. watchOS 결과는 generic simulator compile뿐이며 운동 센서 및 BLE 런타임은 미검증입니다.
 
 ## V7 Android 디자인 반영
 
@@ -29,7 +29,7 @@ V5의 83개 기능 ID와 구현 기준은 그대로 두고 Android 앱의 기존
 - 사용자가 고른 내부 이름과 사진 미리보기는 trusted pairing public key에서 만든 로컬 해시로 기기별 격리합니다. Android Photo Picker에서 사용자가 선택한 사진만 app-private에 re-encode해 저장하고 crop/삭제할 수 있습니다.
 - `WKInterfaceDevice` public fields는 실제 워치 텔레메트리로 분리했습니다. 41 mm 크기에서 세대나 마감을 추정하지 않습니다. Series 7/41 mm/Starlight는 미리보기 선택값이며 GPS/cellular 값은 화면 크기로 판단하지 않습니다.
 - Apple 기본 페이스의 활성 사진/설정을 읽거나 교체하지 않습니다. 앱 화면에는 WatchLink 자체 preview 또는 마지막으로 직접 선택한 사진만 보입니다.
-- compileSdk는 Backdrop 2.0.1이 요구하는 37로 올렸고 targetSdk 36과 minSdk 31은 유지했습니다. 현재 로컬 debug APK는 0.7.6 · versionCode 17이며 public release는 변경하지 않았습니다.
+- compileSdk는 Backdrop 2.0.1이 요구하는 37로 올렸고 targetSdk 36과 minSdk 31은 유지했습니다. 현재 APK는 0.7.6 · versionCode 17이며 public release asset과 일치합니다.
 - 에뮬레이터 화면은 layout 확인에만 사용했습니다. Galaxy와 Series 7 실기기는 연결되지 않아 BLE, 표시 비율, 절전 성능을 검증하지 않았습니다. 시각 검토와 남은 항목은 [DESIGN.md](DESIGN.md), [UI_REVIEW.md](UI_REVIEW.md)에 있습니다.
 
 ## 기능 상태
@@ -37,8 +37,8 @@ V5의 83개 기능 ID와 구현 기준은 그대로 두고 Android 앱의 기존
 | 기능 | 구현 | 확인 수준 |
 |---|---:|---|
 | 앱 BLE 서비스 검색, GATT 연결, indication 수신 | 예 | Android 광고 서비스와 양쪽 코드 빌드 확인. 워치 연결 미검증 |
-| 공개 앱 버전 | 예 | v0.6.4 · versionCode 10 |
-| V5 로컬 개발 앱 버전 | 예 | v0.7.6 · versionCode 17 · 공개 Release는 생성하지 않음 |
+| 공개 앱 버전 | 예 | v0.7.6 · versionCode 17 |
+| V5 개발 앱 버전 | 예 | v0.7.6 · versionCode 17 · 공개 APK는 같은 debug 서명으로 게시 |
 | iPhone CoreBluetooth 테스트 피어 | 예 | iPhone 13 mini 실기기에 Personal Team 서명으로 설치·실행, 내 시계/알림/진단 탭과 화면 켜짐 설정 확인. Galaxy radio test 미실행 |
 | 최대 8 KiB 메시지 프레이밍, 만료, 중복 억제 | 예 | Kotlin/Swift 시험. 수신 message ID와 만료 시각을 저장해 앱 재시작 뒤에도 TTL 안의 재전송을 무시 |
 | 6자리 연결 확인과 암호화 | 예 | Kotlin 및 Swift 도출 키 벡터 일치. 기기 키 저장소 동작은 미검증 |

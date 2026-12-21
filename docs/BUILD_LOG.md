@@ -6,14 +6,14 @@
 | V5 inventory asset check | PASS | All 83 IDs match the checked-in Android feature inventory |
 | Android APK | PASS | `dev.watchlink.app` v0.7.6 · versionCode 17 · 46,877,520 bytes |
 | APK SHA-256 | PASS | `a5e946b9c54ccf4e12971d503004cf80797b27b37fcaf5dd00c939a21ad47079` |
-| APK signer | PASS | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · same as public v0.6.4 |
+| APK signer | PASS | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches public v0.7.6 |
 | WatchLink watchOS / iOS test peer | PASS · generic compile only | No physical Apple Watch, Android phone, or currently available iPhone was connected |
 | Physical Galaxy + Series 7 GPS | NOT_RUN | BLE, HealthKit sensor, route permission, Health Connect provider and Samsung Health display need hardware |
-| Public release | NOT CREATED | Latest public release remains v0.6.4 |
+| Public release | PASS | v0.7.6 APK and source ZIP published; public APK download SHA-256 matches local tested APK |
 
 Added user-started HealthKit workout sessions with crash recovery and live heart-rate sharing to Galaxy, manual location-route transfer capped at 64 points with separate Health Connect permission, route-preserving updates for WatchLink-authored records, and source-notification dismissal from Watch. Live heart-rate messages are encrypted BLE and transient. They are not saved to Health Connect or sent to a server.
 
-Added a HealthKit window selector with a seven-day default and a 30-day option, separate stable query anchors for each window, boundary validation, and a manual Galaxy active-notification refresh. The earlier build items remain in the history below. The APK is a debug build, and no public release has been created.
+Added a HealthKit window selector with a seven-day default and a 30-day option, separate stable query anchors for each window, boundary validation, and a manual Galaxy active-notification refresh. The earlier build items remain in the history below. The APK is a debug build and is available in the public v0.7.6 Release.
 
 ## Previous local build · WatchLink 0.7.5
 

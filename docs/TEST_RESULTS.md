@@ -16,7 +16,8 @@
 | V5 inventory asset check | PASS · 83 unique IDs |
 | Debug APK identity | `dev.watchlink.app` · v0.7.6 · versionCode 17 · compileSdk 37 · targetSdk 36 |
 | APK size / SHA-256 | 46,877,520 bytes · `a5e946b9c54ccf4e12971d503004cf80797b27b37fcaf5dd00c939a21ad47079` |
-| APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · same debug certificate as public v0.6.4 |
+| APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches the public v0.7.6 APK |
+| Public v0.7.6 Release | PASS · [`WatchLink-android.apk`](https://github.com/blossom0948/WatchLink/releases/download/v0.7.6/WatchLink-android.apk) and source ZIP published; anonymous APK download matches local SHA-256 |
 | `git diff --check` | PASS |
 | Physical Galaxy / Apple Watch | NOT_RUN · no Android device or Apple Watch connected. iPhone 13 mini is currently unavailable |
 | Sensor / OS-level runtime features | NOT_RUN · HealthKit workouts and routes, BLE background reconnect, Health Connect and Samsung Health need physical devices |
