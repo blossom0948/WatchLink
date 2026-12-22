@@ -1,3 +1,18 @@
+# 빌드 기록
+
+## 2026-12-22 · WatchLink 0.7.9
+
+| 검사 | 결과 | 범위 |
+|---|---|---|
+| `bash scripts/test.sh` | PASS | Android build, unit/UI tests, lint, watchOS/iOS generic build, Swift smoke, Python relay tests |
+| Android JUnit / UI | PASS | 105 unit tests · 7 Android 16 emulator tests |
+| Swift / Python | PASS | 43 shared fixtures · 38 relay/transport tests |
+| APK identity | PASS | `dev.watchlink.app` v0.7.9 · versionCode 20 · debug build |
+| APK signer | PASS | Matches public v0.7.6 release signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| Galaxy / Apple Watch | NOT_RUN | No physical device acceptance test |
+
+The v0.7.9 release contains the compact setup and tabbed feature-status UI, durable relay and health improvements, protocol updates and tests. Android release signing is the same debug identity used by the public v0.7.6 APK. watchOS build version is aligned to 0.7.9, but Apple signing and distribution have not been completed.
+
 ## 2026-12-21 · WatchLink 0.7.6 local development build
 
 | Command / check | Result | Scope |

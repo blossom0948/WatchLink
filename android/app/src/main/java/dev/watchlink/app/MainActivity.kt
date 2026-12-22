@@ -13,10 +13,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +32,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -38,6 +42,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -45,15 +51,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +79,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +92,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
@@ -86,6 +107,9 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
@@ -123,23 +147,61 @@ private val DarkColors = darkColorScheme(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        LinkRuntime.configure(applicationContext)
         setContent { WatchLinkScreen(this) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LinkRuntime.refreshGalaxyInternet(applicationContext)
     }
 
     fun command(action: String) {
         val intent = Intent(this, BleLinkService::class.java).setAction(action)
         if (action == BleLinkService.ACTION_START) startForegroundService(intent) else startService(intent)
     }
+
+    fun sendRelaySetupToWatch(config: RelayAppConfig, watchToken: String) {
+        command(BleLinkService.ACTION_START)
+        val intent = Intent(this, BleLinkService::class.java)
+            .setAction(BleLinkService.ACTION_RELAY_SETUP_WATCH)
+            .putExtra("base_url", config.baseUrl)
+            .putExtra("pair_id", config.pairId)
+            .putExtra("galaxy_device_id", config.localDeviceId)
+            .putExtra("watch_device_id", config.remoteDeviceId)
+            .putExtra("watch_token", watchToken)
+        startService(intent)
+    }
 }
 
 private enum class MainTab(val label: String) {
-    Link("내 Apple Watch"), Appearance("외형"), FacePreview("페이스"),
+    Link("워치"), Appearance("외형"), FacePreview("페이스"),
     Notifications("알림"), Calls("전화"), Health("건강"), Settings("설정"),
     Calendar("캘린더"), Weather("날씨"), Contacts("연락처"), Camera("카메라"),
-    Music("음악"), Find("기기 찾기"), Gallery("기능"), Discover("호환성")
+    Music("음악"), Find("기기 찾기"), Gallery("기능"), Discover("기능 상태"),
+    Tutorial("사용 방법"), Setup("워치 연결"), Help("도움말"), Troubleshooting("문제 해결")
 }
 
 private data class HomeRoute(val title: String, val detail: String, val tab: MainTab)
+
+private fun bluetoothPermissionsGranted(activity: MainActivity, snapshot: Int): Boolean {
+    @Suppress("UNUSED_VARIABLE") val refresh = snapshot
+    return activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+        activity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun bluetoothEnabled(activity: MainActivity, snapshot: Int): Boolean {
+    @Suppress("UNUSED_VARIABLE") val refresh = snapshot
+    if (!bluetoothPermissionsGranted(activity, snapshot)) return false
+    return runCatching { activity.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true }.getOrDefault(false)
+}
+
+private fun postNotificationsGranted(activity: MainActivity, snapshot: Int): Boolean {
+    @Suppress("UNUSED_VARIABLE") val refresh = snapshot
+    return Build.VERSION.SDK_INT < 33 ||
+        activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+}
 
 private data class AppUpdateUiState(
     val checking: Boolean = false,
@@ -150,16 +212,49 @@ private data class AppUpdateUiState(
     val downloadedApk: java.io.File? = null,
 )
 
+private data class WatchFaceDocument(val uri: Uri, val name: String, val sizeBytes: Long?)
+
 @Composable
 private fun WatchLinkScreen(activity: MainActivity) {
     val state by LinkRuntime.state.collectAsState()
+    val galaxyInternet by LinkRuntime.galaxyInternet.collectAsState()
     val observed by LinkRuntime.observedPackages.collectAsState()
     val activeCalls by LinkRuntime.activeCalls.collectAsState()
     val callEndpoints by LinkRuntime.callEndpoints.collectAsState()
     val prefs = remember { activity.getSharedPreferences("watchlink_settings", Context.MODE_PRIVATE) }
     var allowed by remember { mutableStateOf(prefs.getStringSet("allowed_packages", emptySet()).orEmpty().toSet()) }
-    var tab by remember { mutableStateOf(MainTab.Link) }
+    var routeNames by rememberSaveable {
+        val firstRoute = if (prefs.getInt("seen_tutorial_version", 0) < 11) MainTab.Tutorial else MainTab.Link
+        mutableStateOf(listOf(firstRoute.name))
+    }
+    val routeStateHolder = rememberSaveableStateHolder()
+    var navigatingBack by rememberSaveable { mutableStateOf(false) }
+    val tab = MainTab.entries.firstOrNull { it.name == routeNames.lastOrNull() } ?: MainTab.Link
+    fun navigateTo(destination: MainTab) {
+        if (routeNames.lastOrNull() == destination.name) return
+        if (destination == MainTab.Tutorial) routeStateHolder.removeState(destination.name)
+        navigatingBack = false
+        routeNames = routeNames + destination.name
+    }
+    fun returnHome() { navigatingBack = true; routeNames = listOf(MainTab.Link.name) }
+    fun selectPrimaryTab(destination: MainTab) {
+        if (destination !in setOf(MainTab.Link, MainTab.Gallery, MainTab.Discover)) return
+        navigatingBack = false
+        routeNames = listOf(destination.name)
+    }
+    val isPrimaryTab = tab == MainTab.Link || tab == MainTab.Gallery || tab == MainTab.Discover
+    fun goBack() {
+        navigatingBack = true
+        routeNames = when {
+            routeNames.size > 1 -> routeNames.dropLast(1)
+            tab != MainTab.Link -> listOf(MainTab.Link.name)
+            else -> routeNames
+        }
+    }
     var themeMode by remember { mutableStateOf(prefs.getString("appearance_mode", "system") ?: "system") }
+    var designMode by remember {
+        mutableStateOf(if (prefs.getString("design_mode", "ios") == "android") WatchLinkDesignMode.Android else WatchLinkDesignMode.Ios)
+    }
     var watchBatteryLowThreshold by remember {
         mutableIntStateOf(WatchBatteryAlertPolicy.lowThreshold(prefs.getInt("watch_battery_low_threshold", WatchBatteryAlertPolicy.LOW_LEVEL)))
     }
@@ -181,6 +276,20 @@ private fun WatchLinkScreen(activity: MainActivity) {
     var localDataEraseStatus by remember { mutableStateOf("") }
     var diagnosticExportStatus by remember { mutableStateOf("") }
     var healthExportStatus by remember { mutableStateOf("") }
+    var pendingWatchFace by remember { mutableStateOf<WatchFaceDocument?>(null) }
+    var watchFaceTransferRunning by remember { mutableStateOf(false) }
+    var watchFaceTransferJob by remember { mutableStateOf<Job?>(null) }
+    var watchFaceTransferStatus by remember { mutableStateOf("") }
+    var watchFaceTransferProgress by remember { mutableIntStateOf(0) }
+    var watchFaceTransferTotal by remember { mutableIntStateOf(0) }
+    var permissionSnapshot by remember { mutableIntStateOf(0) }
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) permissionSnapshot++
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
     val scope = rememberCoroutineScope()
     val facePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) {
@@ -206,6 +315,39 @@ private fun WatchLinkScreen(activity: MainActivity) {
                         appearanceStatus = "사진을 선택했습니다. 화면에 맞춘 뒤 저장해 주세요."
                     }.onFailure { appearanceStatus = it.message ?: "사진을 열지 못했습니다." }
                 }
+            }
+        }
+    }
+    val watchFacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            watchFaceTransferStatus = "페이스 파일 선택을 취소했습니다."
+        } else {
+            val metadata = runCatching {
+                activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+                    ?.use { cursor ->
+                        if (!cursor.moveToFirst()) null else {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                            val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                            val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else null
+                            name to size
+                        }
+                    }
+            }.getOrNull()
+            val name = metadata?.first?.takeIf { it.isNotBlank() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+                ?: "Apple-Face.watchface"
+            val size = metadata?.second
+            if (!name.lowercase().endsWith(".watchface")) {
+                watchFaceTransferStatus = "Apple Watch 페이스 파일(.watchface)을 선택해 주세요."
+            } else if (size != null && size !in 1..WatchFaceTransferPolicy.MAX_FILE_BYTES.toLong()) {
+                watchFaceTransferStatus = "페이스 파일은 10 MB 이하여야 합니다."
+            } else if (!state.paired) {
+                watchFaceTransferStatus = "Galaxy와 Apple Watch 앱을 페어링한 뒤 다시 시도해 주세요."
+            } else if (!LinkRuntime.peerSupports("watch_face_import_v1")) {
+                watchFaceTransferStatus = "워치 앱에 페이스 가져오기 기능이 없습니다. 워치 앱을 같은 V8 버전으로 업데이트해 주세요."
+            } else {
+                pendingWatchFace = WatchFaceDocument(uri, name, size)
             }
         }
     }
@@ -245,13 +387,26 @@ private fun WatchLinkScreen(activity: MainActivity) {
             }
         }
     }
-    val startPermissions = remember {
-        arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE,
-            Manifest.permission.POST_NOTIFICATIONS)
+    val nearbyPermissions = remember {
+        arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result[Manifest.permission.BLUETOOTH_CONNECT] == true && result[Manifest.permission.BLUETOOTH_ADVERTISE] == true)
-            activity.command(BleLinkService.ACTION_START)
+        permissionSnapshot++
+        val accepted = listOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+            .all { permission -> result[permission] == true || activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED }
+        if (!accepted) {
+            Toast.makeText(activity, "워치 연결에 필요한 Bluetooth 권한이 없어 WatchLink를 종료합니다.", Toast.LENGTH_LONG).show()
+            activity.finish()
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionSnapshot++
+    }
+    val nearbyPermissionsGranted = bluetoothPermissionsGranted(activity, permissionSnapshot)
+    LaunchedEffect(tab, nearbyPermissionsGranted) {
+        if (tab != MainTab.Tutorial && !nearbyPermissionsGranted) {
+            permissionLauncher.launch(nearbyPermissions)
+        }
     }
     val associationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         associationMessage = if (result.resultCode == Activity.RESULT_OK) "Android에서 연결된 WatchLink peer 등록을 승인했습니다. 통화 기능은 실제 Telecom 테스트가 필요합니다."
@@ -299,7 +454,7 @@ private fun WatchLinkScreen(activity: MainActivity) {
             try {
                 when (val result = AppUpdateManager.checkLatest(activity)) {
                     is AppUpdateCheck.Current -> appUpdate = AppUpdateUiState(
-                        status = "최신 버전입니다 · ${result.latestVersion}",
+                        status = AppUpdateManager.currentVersionStatus(result.installedVersion, result.latestVersion),
                     )
                     is AppUpdateCheck.Available -> appUpdate = AppUpdateUiState(
                         status = "새 버전 ${result.release.version}을 설치할 수 있습니다.",
@@ -365,7 +520,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
     val hasCallPermission = activity.getSystemService(TelecomManager::class.java).hasManageOngoingCallsPermission()
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val useDark = when (themeMode) { "light" -> false; "dark" -> true; else -> systemDark }
-    BackHandler(enabled = tab != MainTab.Link) { tab = MainTab.Link }
+    val motionEnabled = android.animation.ValueAnimator.areAnimatorsEnabled()
+    BackHandler(enabled = tab != MainTab.Link) { goBack() }
     SideEffect {
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
             isAppearanceLightStatusBars = !useDark
@@ -373,51 +529,98 @@ private fun WatchLinkScreen(activity: MainActivity) {
         }
     }
 
-    MaterialTheme(colorScheme = if (useDark) DarkColors else LightColors) {
+    val appColors = when {
+        designMode == WatchLinkDesignMode.Android && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useDark ->
+            dynamicDarkColorScheme(activity)
+        designMode == WatchLinkDesignMode.Android && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicLightColorScheme(activity)
+        useDark -> DarkColors
+        else -> LightColors
+    }
+    MaterialTheme(colorScheme = appColors) {
         val colors = MaterialTheme.colorScheme
         val pageBackdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize().background(colors.background)) {
-            CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    Spacer(Modifier.height(70.dp))
+            CompositionLocalProvider(
+                LocalContentColor provides colors.onBackground,
+                LocalWatchLinkDesignMode provides designMode,
+            ) {
+                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = WatchLinkDesignTokens.ScreenHorizontalPadding)) {
+                    Box(Modifier.fillMaxWidth().height(WatchLinkDesignTokens.HeaderHeight)) {
+                        Box(Modifier.matchParentSize().background(colors.surface.copy(alpha = 0.56f)).layerBackdrop(pageBackdrop))
+                        MainScreenHeader(
+                            tab = tab,
+                            title = when (tab) {
+                                MainTab.Link -> watchAlias.ifBlank {
+                                    if (state.transportPhase == GattTransportPhase.READY) state.watchDeviceName.ifBlank { "워치" }
+                                    else "워치"
+                                }
+                                else -> tab.label
+                            },
+                            backdrop = pageBackdrop,
+                            isPrimaryTab = isPrimaryTab,
+                            onSettings = { navigateTo(MainTab.Settings) },
+                            onBack = ::goBack,
+                            modifier = Modifier.fillMaxWidth().height(WatchLinkDesignTokens.HeaderHeight),
+                        )
+                    }
                     Column(
                         Modifier.weight(1f).fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                            .padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AnimatedContent(
                             targetState = tab,
                             transitionSpec = {
-                                (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 18 }) togetherWith
-                                    (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 24 })
+                                val duration = if (motionEnabled) 280 else 0
+                                val incomingOffset: (Int) -> Int = { fullWidth ->
+                                    if (!motionEnabled) 0 else if (navigatingBack) -fullWidth / 24 else fullWidth / 12
+                                }
+                                val outgoingOffset: (Int) -> Int = { fullWidth ->
+                                    if (!motionEnabled) 0 else if (navigatingBack) fullWidth / 12 else -fullWidth / 24
+                                }
+                                (fadeIn(tween(if (motionEnabled) 210 else 0)) + slideInHorizontally(tween(duration), initialOffsetX = incomingOffset)) togetherWith
+                                    (fadeOut(tween(if (motionEnabled) 180 else 0)) + slideOutHorizontally(tween(duration), targetOffsetX = outgoingOffset))
                             },
                             label = "watchlink-page-transition",
                         ) { destination ->
-                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            routeStateHolder.SaveableStateProvider(destination.name) {
+                              Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                  verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         when (destination) {
                         MainTab.Link -> LinkPage(
                             state = state,
-                            alias = watchAlias,
                             faceBitmap = faceBitmap,
                             faceCrop = faceCrop,
-                            appearanceSelected = appearanceProfileKey != null,
-                            onOpenAppearance = { tab = MainTab.Appearance },
+                            bluetoothPermissionsGranted = nearbyPermissionsGranted,
+                            bluetoothEnabled = bluetoothEnabled(activity, permissionSnapshot),
+                            onOpenBluetoothSettings = { activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
                             onStart = {
-                                if (startPermissions.any { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED })
-                                    permissionLauncher.launch(startPermissions)
+                                if (!nearbyPermissionsGranted)
+                                    permissionLauncher.launch(nearbyPermissions)
                                 else activity.command(BleLinkService.ACTION_START)
                             },
                             onStop = { activity.command(BleLinkService.ACTION_STOP) },
                             onConfirm = { activity.command(BleLinkService.ACTION_CONFIRM) },
                             onFindWatch = { LinkRuntime.send("find_watch", ttlMs = 10_000) },
-                            onNavigate = { tab = it },
+                            onNavigate = ::navigateTo,
                         )
                         MainTab.Notifications -> NotificationPage(
                             activity = activity,
                             observed = observed,
                             allowed = allowed,
                             connected = state.paired,
+                            appNotificationsAllowed = postNotificationsGranted(activity, permissionSnapshot),
+                            onRequestAppNotifications = {
+                                if (Build.VERSION.SDK_INT >= 33 && !postNotificationsGranted(activity, permissionSnapshot))
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
                             onTestNotification = { WatchLinkTestNotification.post(activity) },
                             onAllowedChange = { pkg, checked ->
                                 allowed = if (checked) allowed + pkg else allowed - pkg
@@ -442,8 +645,8 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                     associationMessage = "현재 WatchLink BLE peer와 일치하는 등록이 이미 있습니다."
                                     return@CallPage
                                 }
-                                if (Build.VERSION.SDK_INT < 31) {
-                                    associationMessage = "Android 12 이상에서 동반 기기 프로필을 사용할 수 있습니다."
+                                if (Build.VERSION.SDK_INT < 33) {
+                                    associationMessage = "Watch 프로필 동반 기기 등록에는 Android 13 이상이 필요합니다."
                                     return@CallPage
                                 }
                                 if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP)) {
@@ -467,6 +670,7 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                             override fun onDeviceFound(sender: IntentSender) {
                                                 associationLauncher.launch(IntentSenderRequest.Builder(sender).build())
                                             }
+                                            @androidx.annotation.RequiresApi(33)
                                             override fun onAssociationCreated(associationInfo: AssociationInfo) {
                                                 associationMessage = if (associationInfo.deviceMacAddress?.toString().equals(peerAddress, true))
                                                     "현재 BLE peer를 동반 기기로 등록했습니다. 통화 기능의 실제 동작은 별도로 확인해야 합니다."
@@ -562,16 +766,20 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                 themeMode = value
                                 prefs.edit().putString("appearance_mode", value).apply()
                             },
-                            onNavigate = { tab = it },
+                            designMode = designMode,
+                            onDesignModeChange = { value ->
+                                designMode = value
+                                prefs.edit().putString("design_mode", if (value == WatchLinkDesignMode.Android) "android" else "ios").apply()
+                            },
+                            onNavigate = ::navigateTo,
                             diagnosticExportStatus = diagnosticExportStatus,
                             onExportDiagnostics = { diagnosticLauncher.launch("WatchLink-diagnostics.txt") },
                         )
                         MainTab.Gallery -> FeatureGalleryPage(
-                            onNavigate = { tab = it },
+                            onNavigate = ::navigateTo,
                         )
                         MainTab.Discover -> DiscoverPage(
                             activity = activity,
-                            onNavigate = { tab = it },
                         )
                         MainTab.Calendar -> CalendarPage(activity)
                         MainTab.Weather -> WeatherPage(activity)
@@ -605,30 +813,86 @@ private fun WatchLinkScreen(activity: MainActivity) {
                                 appearanceStatus = "저장한 페이스 사진을 삭제했습니다."
                             },
                         )
-                        MainTab.FacePreview -> FacePreviewPage(faceBitmap, faceCrop, state)
+                        MainTab.FacePreview -> FacePreviewPage(
+                            faceBitmap, faceCrop, state,
+                            transferStatus = watchFaceTransferStatus,
+                            transferRunning = watchFaceTransferRunning,
+                            transferProgress = watchFaceTransferProgress,
+                            transferTotal = watchFaceTransferTotal,
+                            onImportWatchFace = { watchFacePicker.launch(arrayOf("*/*")) },
+                        )
                         MainTab.Music -> MusicPage(activity)
                         MainTab.Find -> FindDevicesPage(
                             connected = state.paired,
                             onFindWatch = { LinkRuntime.send("find_watch", ttlMs = 10_000) },
                             onFindPhone = { DailyControls(activity).findPhone() },
                         )
+                        MainTab.Tutorial -> WatchLinkTutorialPage(
+                            initialPage = prefs.getInt("tutorial_page_v11", 0).coerceIn(0, tutorialSlides.lastIndex),
+                            onPageChanged = { prefs.edit().putInt("tutorial_page_v11", it).apply() },
+                            onSkip = {
+                                prefs.edit().putInt("seen_tutorial_version", 11).apply()
+                                returnHome()
+                            },
+                            onStartSetup = {
+                                prefs.edit().putInt("seen_tutorial_version", 11).apply()
+                                navigateTo(MainTab.Setup)
+                            },
+                        )
+                        MainTab.Setup -> SetupWizardPage(
+                            state = state,
+                            galaxyInternet = galaxyInternet,
+                            bluetoothPermissionsGranted = nearbyPermissionsGranted,
+                            bluetoothEnabled = bluetoothEnabled(activity, permissionSnapshot),
+                            onRequestBluetoothPermissions = { permissionLauncher.launch(nearbyPermissions) },
+                            onStart = {
+                                activity.command(BleLinkService.ACTION_START)
+                            },
+                            onStop = { activity.command(BleLinkService.ACTION_STOP) },
+                            onConfirm = { activity.command(BleLinkService.ACTION_CONFIRM) },
+                            onOpenBluetoothSettings = { activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                            onFindWatch = { LinkRuntime.send("find_watch", ttlMs = 10_000) },
+                            onRequestHotspot = {
+                                GalaxyOnlyConnectivity.requestWifiHotspot(activity) { result, detail ->
+                                    LinkRuntime.reportHotspotRequest(activity.applicationContext, result, detail)
+                                    if (result != HotspotRequestResult.STARTED) GalaxyOnlyConnectivity.openHotspotSettings(activity)
+                                }
+                            },
+                            onOpenHotspotSettings = { GalaxyOnlyConnectivity.openHotspotSettings(activity) },
+                            onRefreshNetwork = { LinkRuntime.refreshGalaxyInternet(activity.applicationContext) },
+                        )
+                        MainTab.Help -> WatchLinkHelpPage(
+                            onOpenTutorial = { navigateTo(MainTab.Tutorial) },
+                            onOpenSetup = { navigateTo(MainTab.Setup) },
+                            onOpenTroubleshooting = { navigateTo(MainTab.Troubleshooting) },
+                            onNavigate = ::navigateTo,
+                        )
+                        MainTab.Troubleshooting -> WatchLinkTroubleshootingPage(
+                            state = state,
+                            galaxyInternet = galaxyInternet,
+                            bluetoothPermissionsGranted = nearbyPermissionsGranted,
+                            bluetoothEnabled = bluetoothEnabled(activity, permissionSnapshot),
+                            notificationAccessGranted = NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName),
+                            onOpenBluetoothSettings = { activity.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                            onOpenNotifications = { navigateTo(MainTab.Notifications) },
+                            onOpenSetup = { navigateTo(MainTab.Setup) },
+                            onOpenSettings = { navigateTo(MainTab.Settings) },
+                            onRestartLink = {
+                                if (nearbyPermissionsGranted) activity.command(BleLinkService.ACTION_START)
+                                else permissionLauncher.launch(nearbyPermissions)
+                            },
+                            onRefreshNetwork = { LinkRuntime.refreshGalaxyInternet(activity.applicationContext) },
+                        )
                         }
                             }
                         }
                 }
+                }
+                if (isPrimaryTab) {
+                    WatchLinkTabBar(selected = tab, onSelect = ::selectPrimaryTab)
+                }
             }
-            // Capture is a sibling of the glass controls so no reader samples its own subtree.
-            Box(Modifier.fillMaxSize().layerBackdrop(pageBackdrop))
-            MainScreenHeader(
-                tab = tab,
-                title = when (tab) {
-                    MainTab.Link -> watchAlias.ifBlank { state.watchDeviceName.ifBlank { "내 Apple Watch" } }
-                    else -> tab.label
-                },
-                backdrop = pageBackdrop,
-                onSettings = { tab = MainTab.Settings },
-                onBack = { tab = MainTab.Link },
-            )
+        }
         }
         if (showUnpairConfirmation) {
             AlertDialog(
@@ -644,6 +908,68 @@ private fun WatchLinkScreen(activity: MainActivity) {
                 dismissButton = { TextButton(onClick = { showUnpairConfirmation = false }) { Text("취소") } },
             )
         }
+        pendingWatchFace?.let { document ->
+            AlertDialog(
+                onDismissRequest = { if (!watchFaceTransferRunning) pendingWatchFace = null },
+                title = { Text("Apple Watch로 페이스 전송") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(document.name, style = MaterialTheme.typography.titleSmall)
+                        Text("파일을 암호화된 BLE로 워치에 전송합니다. 워치 화면에서 Apple의 가져오기 승인을 한 번 더 눌러야 합니다. 최대 10 MB입니다.")
+                        if (watchFaceTransferRunning) {
+                            LinearProgressIndicator(
+                                progress = { if (watchFaceTransferTotal > 0) watchFaceTransferProgress.toFloat() / watchFaceTransferTotal else 0f },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (watchFaceTransferStatus.isNotBlank()) Text(watchFaceTransferStatus, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !watchFaceTransferRunning, onClick = {
+                        val selected = pendingWatchFace ?: return@TextButton
+                        watchFaceTransferRunning = true
+                        watchFaceTransferStatus = "선택한 파일을 검사합니다."
+                        watchFaceTransferJob = scope.launch(Dispatchers.IO) {
+                            try {
+                                val result =
+                                WatchFaceTransfer.send(activity, selected.uri, selected.name) { sent, total, message ->
+                                    activity.runOnUiThread {
+                                        watchFaceTransferProgress = sent
+                                        watchFaceTransferTotal = total
+                                        watchFaceTransferStatus = message
+                                    }
+                                }
+                                withContext(Dispatchers.Main) {
+                                    watchFaceTransferStatus = result
+                                    pendingWatchFace = null
+                                }
+                            } catch (cancelled: CancellationException) {
+                                withContext(NonCancellable + Dispatchers.Main) {
+                                    watchFaceTransferStatus = "워치에 전송 취소 요청을 보냈습니다."
+                                    pendingWatchFace = null
+                                }
+                            } catch (error: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    watchFaceTransferStatus = error.message ?: "워치로 페이스를 보내지 못했습니다."
+                                }
+                            } finally {
+                                withContext(NonCancellable + Dispatchers.Main) {
+                                    watchFaceTransferRunning = false
+                                    watchFaceTransferJob = null
+                                }
+                            }
+                        }
+                    }) { Text(if (watchFaceTransferRunning) "전송 중…" else "전송") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        if (watchFaceTransferRunning) watchFaceTransferJob?.cancel()
+                        else pendingWatchFace = null
+                    }) { Text(if (watchFaceTransferRunning) "전송 중단" else "취소") }
+                },
+            )
+        }
         if (showLocalDataDeleteConfirmation) {
             AlertDialog(
                 onDismissRequest = { showLocalDataDeleteConfirmation = false },
@@ -655,6 +981,7 @@ private fun WatchLinkScreen(activity: MainActivity) {
                         localDataEraseStatus = LocalDataEraser.erase(activity)
                         allowed = emptySet()
                         themeMode = "system"
+                        designMode = WatchLinkDesignMode.Ios
                         watchBatteryLowThreshold = WatchBatteryAlertPolicy.LOW_LEVEL
                         appUpdate = AppUpdateUiState()
                         watchAlias = ""
@@ -676,34 +1003,35 @@ private fun WatchLinkScreen(activity: MainActivity) {
         }
     }
 }
-}
 
 @Composable
 private fun MainScreenHeader(
     tab: MainTab,
     title: String,
     backdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
+    isPrimaryTab: Boolean,
     onSettings: () -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 8.dp),
+        modifier.fillMaxWidth().height(WatchLinkDesignTokens.HeaderHeight).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (tab == MainTab.Link) {
-            Spacer(Modifier.size(48.dp))
+        if (isPrimaryTab) {
+            Spacer(Modifier.size(WatchLinkDesignTokens.HeaderButtonSize))
         } else {
-            WatchLinkGlassIconButton(backdrop, "‹", "내 Apple Watch로 돌아가기", onBack)
+            WatchLinkGlassIconButton(backdrop, R.drawable.ic_arrow_back_24, "이전 화면", onBack)
         }
         Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, letterSpacing = (-0.25).sp),
                 fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        if (tab == MainTab.Link) {
-            WatchLinkGlassIconButton(backdrop, "⚙", "설정", onSettings)
+        if (isPrimaryTab) {
+            WatchLinkGlassIconButton(backdrop, R.drawable.ic_settings_24, "설정", onSettings)
         } else {
-            Spacer(Modifier.size(48.dp))
+            Spacer(Modifier.size(WatchLinkDesignTokens.HeaderButtonSize))
         }
     }
 }
@@ -711,155 +1039,536 @@ private fun MainScreenHeader(
 @Composable
 private fun LinkPage(
     state: LinkState,
-    alias: String,
     faceBitmap: Bitmap?,
     faceCrop: FaceCrop,
-    appearanceSelected: Boolean,
-    onOpenAppearance: () -> Unit,
+    bluetoothPermissionsGranted: Boolean,
+    bluetoothEnabled: Boolean,
+    onOpenBluetoothSettings: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onConfirm: () -> Unit,
     onFindWatch: () -> Unit,
     onNavigate: (MainTab) -> Unit,
 ) {
-    val connectedText = when {
-        state.paired -> "Galaxy와 연결됨"
-        state.advertising -> "워치 연결 대기 중"
-        else -> "연결되지 않음"
+    val transportPresentation = GattTransportPresentationPolicy.forPhase(state.transportPhase)
+    val ready = state.transportPhase == GattTransportPhase.READY
+    val statusTitle = when {
+        ready -> "연결됨"
+        state.sas != null -> "코드를 확인해 주세요"
+        !bluetoothPermissionsGranted -> "Bluetooth 권한 필요"
+        !bluetoothEnabled -> "Bluetooth를 켜 주세요"
+        state.advertising || state.transportPhase == GattTransportPhase.CONNECTING -> "기기를 확인하고 있어요"
+        state.transportPhase == GattTransportPhase.RETRY_WAIT -> "연결을 다시 시도 중"
+        else -> "워치 연결 준비됨"
     }
-    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Box(
-            Modifier.fillMaxWidth().height(390.dp).clip(RoundedCornerShape(32.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF151A1B), Color(0xFF050607), Color.Black)))
-                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(32.dp)),
-        ) {
-            WatchArtwork(faceBitmap, faceCrop,
-                modifier = Modifier.fillMaxWidth().height(352.dp).align(Alignment.Center),
-                showWatchLinkFace = true)
-            Column(
-                Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 17.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text("APPLE WATCH", color = Color.White.copy(alpha = 0.66f), fontSize = 9.sp,
-                    letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold)
-                Text("Series 7 · 41 mm", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-            WatchBatteryRing(state.watchBattery, state.watchCharging, state.watchBatteryUpdatedAt,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp), diameter = 46.dp)
-            Row(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 18.dp, vertical = 17.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(
-                    if (state.paired) Color(0xFF8FE2D2) else Color.White.copy(alpha = 0.42f)))
-                Spacer(Modifier.width(8.dp))
-                Text(connectedText, color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium)
-                Spacer(Modifier.weight(1f))
-                Text("${state.watchSystemVersion.takeIf { state.paired && it.isNotBlank() }?.let { "watchOS $it" } ?: "Starlight"}",
-                    color = Color.White.copy(alpha = 0.52f), fontSize = 11.sp)
-            }
+    val statusDetail = when {
+        ready -> "최근 응답 확인"
+        state.sas != null -> "워치 화면의 코드와 비교"
+        !bluetoothPermissionsGranted -> "필수 권한을 허용해 주세요"
+        !bluetoothEnabled -> "Bluetooth 설정에서 켜 주세요"
+        state.advertising || state.transportPhase == GattTransportPhase.CONNECTING -> transportPresentation.label
+        state.transportPhase == GattTransportPhase.RETRY_WAIT -> state.lastError ?: "연결 다시 시도"
+        else -> "워치에서 WatchLink를 열어 주세요"
+    }
+    val batteryFresh = BatteryFreshnessPolicy.isFresh(state.watchBatteryUpdatedAt, System.currentTimeMillis())
+    val mainAction = when {
+        ready -> "워치 찾기"
+        state.sas != null -> "코드가 같아요"
+        state.advertising || state.transportPhase == GattTransportPhase.CONNECTING -> "연결 대기 중"
+        !bluetoothPermissionsGranted -> "Bluetooth 권한 허용"
+        !bluetoothEnabled -> "Bluetooth 켜기"
+        state.transportPhase == GattTransportPhase.RETRY_WAIT -> "다시 연결"
+        else -> "워치 연결하기"
+    }
+    val mainActionEnabled = !(state.advertising || state.transportPhase == GattTransportPhase.CONNECTING)
+
+    Column(verticalArrangement = Arrangement.spacedBy(WatchLinkDesignTokens.SectionGap)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val artHeight = (maxWidth * 0.48f).coerceIn(148.dp, 190.dp)
+            WatchArtwork(faceBitmap, faceCrop, Modifier.fillMaxWidth().height(artHeight), showWatchLinkFace = true)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        GroupCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(alias.ifBlank { state.watchDeviceName.ifBlank { "Apple Watch" } },
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp, letterSpacing = (-0.45).sp),
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (appearanceSelected) "선택한 외형 · 알루미늄 스타라이트" else "Series 7 · 41 mm · 외형 미리보기",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                WatchBatteryRing(state.watchBattery, state.watchCharging, state.watchBatteryUpdatedAt, diameter = 46.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(statusTitle, Modifier.testTag("watch-connection-status"),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(statusDetail, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                TextButton(onClick = onOpenAppearance) { Text("외형 편집") }
             }
-            Text("워치의 공개 기기 정보는 페어링 뒤 표시합니다. 크기만으로 세대나 마감을 추정하지 않습니다.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val batteryLabel = when {
+                    state.watchBattery == null -> "배터리 · —"
+                    !batteryFresh -> "배터리 · 마지막 확인"
+                    state.watchCharging == true -> "배터리 · 충전 중"
+                    else -> "배터리 · ${state.watchBattery}%"
+                }
+                Text(batteryLabel, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (state.lastSeen != null && !ready) {
+                    Text("마지막 응답 · ${DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(state.lastSeen).atZone(java.time.ZoneId.systemDefault()))}",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (state.sas != null && !ready) {
+                Text(state.sas, Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 4.sp),
+                    fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            WatchLinkGlassCapsule(
+                text = mainAction,
+                enabled = mainActionEnabled,
+                onClick = when {
+                    ready -> onFindWatch
+                    state.sas != null -> onConfirm
+                    !bluetoothPermissionsGranted -> onStart
+                    !bluetoothEnabled -> onOpenBluetoothSettings
+                    else -> onStart
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.advertising || state.transportPhase == GattTransportPhase.CONNECTING) {
+                TextButton(onClick = onStop, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("연결 취소") }
+            }
         }
-        WatchLinkGlassCapsule(
-            text = when {
-                state.paired -> "워치 찾기"
-                state.advertising -> "연결을 기다리는 중"
-                else -> "Apple Watch 연결"
-            },
-            enabled = state.paired || !state.advertising,
-            onClick = if (state.paired) onFindWatch else onStart,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (state.advertising || state.paired) {
-            TextButton(onClick = onStop, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("연결 중지") }
-        }
-        AnimatedVisibility(
-            visible = state.sas != null && !state.paired,
-            enter = fadeIn(tween(160)) + expandVertically(tween(200)),
-            exit = fadeOut(tween(100)) + shrinkVertically(tween(160)),
+        HomeGroup(
+            title = "자주 쓰는 기능",
+            modifier = Modifier.testTag("home-primary-actions"),
         ) {
-            GroupCard(modifier = Modifier.animateContentSize(spring(dampingRatio = 0.82f, stiffness = 380f))) {
-                Text("양쪽 코드가 같을 때 승인", style = MaterialTheme.typography.labelMedium,
+            HomeActionRow("알림", "", MainTab.Notifications, onNavigate)
+            InsetDivider()
+            HomeActionRow("건강 기록", "", MainTab.Health, onNavigate)
+            InsetDivider()
+            HomeActionRow("전화", "", MainTab.Calls, onNavigate)
+            InsetDivider()
+            HomeActionRow("외형과 페이스", "", MainTab.Appearance, onNavigate)
+        }
+    }
+}
+
+@Composable
+private fun HomeGroup(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        SectionLabel(title)
+        GroupCard(content = content)
+    }
+}
+
+@Composable
+private fun HomeActionRow(title: String, detail: String, tab: MainTab, onNavigate: (MainTab) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = WatchLinkDesignTokens.GroupRowMinimumHeight)
+            .clickable { onNavigate(tab) }
+            .then(if (tab == MainTab.Tutorial) Modifier.testTag("home-tutorial") else Modifier)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WatchLinkDesignTokens.RowTitleToDescriptionGap)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        NavigationGlyph(tab, MaterialTheme.colorScheme.onSurfaceVariant, 19.dp)
+        Text("›", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.outline, fontSize = 22.sp)
+    }
+}
+
+private data class TutorialSlide(val title: String, val body: String, val tag: String)
+
+private val tutorialSlides = listOf(
+    TutorialSlide("워치 상태를 한눈에.", "연결 상태와 확인된 데이터, 다음 작업을 Galaxy에서 살펴봅니다.", "상태 화면 예시"),
+    TutorialSlide("처음 설정 뒤 Galaxy에 연결.", "Apple Watch의 초기 설정에는 iPhone이 필요합니다. 설정을 마친 뒤 Galaxy와 Bluetooth 연결을 확인하세요.", "연결 흐름 예시"),
+    TutorialSlide("필요한 기능만 선택.", "알림과 건강 기록은 권한을 따로 선택합니다. 실제 연결에서 확인한 기능만 상태에 표시합니다.", "기능 선택 예시"),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun WatchLinkTutorialPage(
+    initialPage: Int,
+    onPageChanged: (Int) -> Unit,
+    onSkip: () -> Unit,
+    onStartSetup: () -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = initialPage.coerceIn(0, tutorialSlides.lastIndex), pageCount = { tutorialSlides.size })
+    val animationsEnabled = android.animation.ValueAnimator.areAnimatorsEnabled()
+    val scope = rememberCoroutineScope()
+    val pageMinHeight = (LocalConfiguration.current.screenHeightDp.dp - 162.dp).coerceAtLeast(560.dp)
+    LaunchedEffect(pager.currentPage) { onPageChanged(pager.currentPage) }
+    Box(Modifier.fillMaxWidth().heightIn(min = pageMinHeight)) {
+      Column(Modifier.fillMaxWidth().align(Alignment.Center), verticalArrangement = Arrangement.spacedBy(WatchLinkDesignTokens.SectionGap)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ECHO WATCH", style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary)
+                Text("처음 사용하기", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Text(state.sas.orEmpty(), style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 4.sp),
-                    fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(12.dp))
-                WatchLinkGlassCapsule("이 코드로 연결", onConfirm, true, Modifier.fillMaxWidth())
+            }
+            TextButton(onClick = onSkip) { Text("건너뛰기") }
+        }
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 190.dp, max = 228.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { page ->
+            TutorialScene(page = page)
+        }
+        Row(Modifier.fillMaxWidth().testTag("tutorial-progress"), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            tutorialSlides.indices.forEach { index ->
+                val selected = index == pager.currentPage
+                Box(
+                    Modifier.padding(horizontal = 4.dp).size(if (selected) 9.dp else 7.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.46f))
+                        .semantics { contentDescription = "${index + 1} / ${tutorialSlides.size}" },
+                )
+            }
+            Spacer(Modifier.width(9.dp))
+            Text("${pager.currentPage + 1} / ${tutorialSlides.size}",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        AnimatedContent(
+            targetState = pager.currentPage,
+            transitionSpec = {
+                val duration = if (animationsEnabled) 250 else 0
+                (fadeIn(tween(duration)) + slideInVertically(tween(duration)) { it / 18 }) togetherWith
+                    (fadeOut(tween(duration)) + slideOutVertically(tween(duration)) { -it / 24 })
+            },
+            label = "tutorial-copy",
+        ) { page ->
+            Column(Modifier.fillMaxWidth().heightIn(min = 88.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tutorialSlides[page].title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp),
+                    fontWeight = FontWeight.SemiBold, lineHeight = 31.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tutorialSlides[page].body, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp, maxLines = 3,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (pager.currentPage == tutorialSlides.lastIndex) {
+            WatchLinkGlassCapsule("계속", onStartSetup, enabled = true, modifier = Modifier.fillMaxWidth())
+            TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("나중에")
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } },
+                    enabled = pager.currentPage > 0,
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) { Text("이전") }
+                Button(
+                    onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(tutorialSlides.lastIndex)) } },
+                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                    shape = RoundedCornerShape(18.dp),
+                ) { Text("계속") }
+            }
+        }
+      }
+    }
+}
+
+@Composable
+private fun TutorialScene(page: Int) {
+    val darkSurface = MaterialTheme.colorScheme.surface
+    val edge = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.fillMaxWidth().height(216.dp)
+            .clip(RoundedCornerShape(WatchLinkDesignTokens.GroupCornerRadius))
+            .background(Brush.verticalGradient(listOf(darkSurface, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f))))
+            .border(1.dp, edge, RoundedCornerShape(WatchLinkDesignTokens.GroupCornerRadius)),
+    ) {
+        Text("화면 예시", Modifier.align(Alignment.TopStart).padding(16.dp),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when (page) {
+            0 -> Column(
+                Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(70.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    WatchGlyph(42.dp, accent)
+                }
+                Text("워치 상태", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("확인된 값만 표시", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            1 -> Row(
+                Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TutorialDeviceCard(Modifier.weight(1f), "Galaxy", "WatchLink")
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Bluetooth", style = MaterialTheme.typography.labelSmall, color = accent,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Canvas(Modifier.width(34.dp).height(12.dp)) {
+                        val y = size.height / 2f
+                        drawLine(accent, androidx.compose.ui.geometry.Offset(0f, y),
+                            androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                        drawCircle(accent, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width / 2f, y))
+                    }
+                }
+                TutorialDeviceCard(Modifier.weight(1f), "Apple Watch", "WatchLink")
+            }
+            else -> Column(
+                Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 14.dp),
+            ) {
+                TutorialChoiceRow("알림", "받을 앱 선택", accent)
+                HorizontalDivider(color = edge)
+                TutorialChoiceRow("건강 기록", "항목별 권한", accent)
+                HorizontalDivider(color = edge)
+                TutorialChoiceRow("외출 네트워크", "연결 방식 확인", accent)
+            }
+        }
+        Text(tutorialSlides[page].tag, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun TutorialDeviceCard(modifier: Modifier, title: String, detail: String) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 15.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (title == "Galaxy") PhoneGlyph(25.dp, MaterialTheme.colorScheme.primary) else WatchGlyph(27.dp, MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun PhoneGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
+    Canvas(Modifier.size(size)) {
+        val stroke = (this.size.width * 0.085f).coerceAtLeast(1.5f)
+        val left = this.size.width * 0.22f
+        val top = this.size.height * 0.06f
+        val width = this.size.width * 0.56f
+        val height = this.size.height * 0.88f
+        drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
+            androidx.compose.ui.geometry.Size(width, height),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(this.size.width * 0.12f),
+            style = Stroke(stroke))
+        drawLine(color, androidx.compose.ui.geometry.Offset(this.size.width * 0.43f, this.size.height * 0.17f),
+            androidx.compose.ui.geometry.Offset(this.size.width * 0.57f, this.size.height * 0.17f), stroke, StrokeCap.Round)
+        drawCircle(color, stroke * 0.62f, androidx.compose.ui.geometry.Offset(this.size.width * 0.50f, this.size.height * 0.84f))
+    }
+}
+
+@Composable
+private fun TutorialChoiceRow(title: String, detail: String, accent: Color) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        Text("선택", style = MaterialTheme.typography.labelSmall, color = accent)
+    }
+}
+
+@Composable
+private fun SetupWizardPage(
+    state: LinkState,
+    galaxyInternet: GalaxyInternetSnapshot,
+    bluetoothPermissionsGranted: Boolean,
+    bluetoothEnabled: Boolean,
+    onRequestBluetoothPermissions: () -> Unit,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onConfirm: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+    onFindWatch: () -> Unit,
+    onRequestHotspot: () -> Unit,
+    onOpenHotspotSettings: () -> Unit,
+    onRefreshNetwork: () -> Unit,
+) {
+    var showOutingOptions by rememberSaveable { mutableStateOf(false) }
+    val connected = state.transportPhase == GattTransportPhase.READY
+    val connecting = state.advertising || state.transportPhase == GattTransportPhase.CONNECTING
+    Column(verticalArrangement = Arrangement.spacedBy(WatchLinkDesignTokens.SectionGap)) {
+        GroupCard(modifier = Modifier.testTag("watch-connection-setup")) {
+            SectionLabel("워치 연결")
+            Spacer(Modifier.height(6.dp))
+            SetupStatusRow(
+                "상태",
+                when {
+                    connected -> "연결됨"
+                    state.sas != null -> "코드 확인"
+                    !bluetoothPermissionsGranted -> "권한 필요"
+                    !bluetoothEnabled -> "Bluetooth 꺼짐"
+                    connecting -> "연결 중"
+                    else -> "연결 준비됨"
+                },
+                positive = connected || (bluetoothPermissionsGranted && bluetoothEnabled),
+            )
+            if (state.sas != null && !connected) {
+                Text("워치 화면의 숫자와 같을 때 승인하세요.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(state.sas, Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 6.sp),
+                    fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                WatchLinkGlassCapsule("코드가 같아요", onConfirm, true, Modifier.fillMaxWidth())
+                TextButton(onClick = onStop, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("취소")
+                }
+            } else if (!bluetoothPermissionsGranted) {
+                Text("워치 연결에 필요한 Bluetooth 권한입니다.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                WatchLinkGlassCapsule("Bluetooth 권한 허용", onRequestBluetoothPermissions, true, Modifier.fillMaxWidth())
+            } else if (!bluetoothEnabled) {
+                WatchLinkGlassCapsule("Bluetooth 켜기", onOpenBluetoothSettings, true, Modifier.fillMaxWidth())
+            } else if (connected) {
+                WatchLinkGlassCapsule("워치 찾기", onFindWatch, true, Modifier.fillMaxWidth())
+            } else if (connecting) {
+                Text(GattTransportPresentationPolicy.forPhase(state.transportPhase).label,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onStop, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("연결 취소") }
+            } else {
+                Text("워치에서 WatchLink를 열어 주세요.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                WatchLinkGlassCapsule("워치 연결하기", onStart, true, Modifier.fillMaxWidth())
+            }
+            state.lastError?.takeIf { !connected && !connecting }?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
         }
         GroupCard {
-            DetailRow("페어링", if (state.paired) "보안 연결됨" else state.status, if (state.paired) "✓" else "○")
+            Row(
+                Modifier.fillMaxWidth().clickable { showOutingOptions = !showOutingOptions }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("외출 연결 옵션", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium)
+                Text(if (showOutingOptions) "⌃" else "⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            AnimatedVisibility(showOutingOptions, enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SetupStatusRow("Galaxy 인터넷", if (galaxyInternet.validatedInternet) "사용 가능" else "확인 필요",
+                        galaxyInternet.validatedInternet)
+                    Text("핫스팟은 워치 인터넷 공유용입니다.", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = onOpenHotspotSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("핫스팟 설정")
+                    }
+                    OutlinedButton(onClick = onRequestHotspot, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("핫스팟 켜기 시도")
+                    }
+                    TextButton(onClick = onRefreshNetwork, modifier = Modifier.fillMaxWidth()) { Text("인터넷 상태 새로고침") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupPrimaryButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Spacer(Modifier.height(8.dp))
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+        shape = RoundedCornerShape(17.dp)) { Text(label) }
+}
+
+@Composable
+private fun SetupStatusRow(title: String, status: String, positive: Boolean) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(WatchLinkDesignTokens.ControlColumnGap))
+        Text(status, Modifier.widthIn(max = 150.dp), style = MaterialTheme.typography.bodySmall,
+            color = if (positive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+@Composable
+private fun WatchLinkHelpPage(
+    onOpenTutorial: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenTroubleshooting: () -> Unit,
+    onNavigate: (MainTab) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        GroupCard {
+            Text("WatchLink 사용 방법", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("소개, 실제 연결 단계, 기능별 권한을 필요할 때 다시 확인할 수 있습니다.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SetupPrimaryButton("3장 사용 안내 다시 보기", onOpenTutorial)
+            OutlinedButton(onClick = onOpenSetup, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("연결 설정 열기") }
+            OutlinedButton(onClick = onOpenTroubleshooting, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("문제 해결") }
+        }
+        HomeGroup("기능별 안내") {
+            HomeActionRow("알림 설정", "앱 선택, 개인정보, 시험 알림", MainTab.Notifications, onNavigate)
             InsetDivider()
-            DetailRow("마지막 통신", state.lastSeen?.let {
-                DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))
-            } ?: "—", "↗")
-            if (state.watchDeviceName.isNotBlank() || state.watchDeviceModel.isNotBlank()) {
-                InsetDivider()
-                DetailRow("워치 정보", state.watchDeviceName.ifBlank { state.watchLocalizedModel }, "⌁")
-            }
-            state.lastResult?.takeIf(String::isNotBlank)?.let {
-                InsetDivider()
-                Text(it, Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            state.lastError?.let {
-                InsetDivider()
-                Text(it, Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.error)
-            }
+            HomeActionRow("전화 제어", "허용 범위와 연결 등록", MainTab.Calls, onNavigate)
+            InsetDivider()
+            HomeActionRow("건강 기록", "Health Connect와 기록 출처", MainTab.Health, onNavigate)
+            InsetDivider()
+            HomeActionRow("외출 네트워크", "핫스팟과 Wi‑Fi 경로", MainTab.Setup, onNavigate)
+            InsetDivider()
+            HomeActionRow("기능 상태", "83개 기능의 구현 현황", MainTab.Discover, onNavigate)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("WatchLink")
-            GroupCard {
-                listOf(
-                    HomeRoute("알림", "", MainTab.Notifications),
-                    HomeRoute("전화", "", MainTab.Calls),
-                    HomeRoute("건강", "", MainTab.Health),
-                ).forEachIndexed { index, route ->
-                    if (index > 0) InsetDivider()
-                    HomeRouteRow(route) { onNavigate(route.tab) }
-                }
-            }
+    }
+}
+
+@Composable
+private fun WatchLinkTroubleshootingPage(
+    state: LinkState,
+    galaxyInternet: GalaxyInternetSnapshot,
+    bluetoothPermissionsGranted: Boolean,
+    bluetoothEnabled: Boolean,
+    notificationAccessGranted: Boolean,
+    onOpenBluetoothSettings: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRestartLink: () -> Unit,
+    onRefreshNetwork: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        GroupCard {
+            Text("현재 확인 결과", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            SetupStatusRow("Bluetooth 권한", if (bluetoothPermissionsGranted) "허용됨" else "필요", bluetoothPermissionsGranted)
+            SetupStatusRow("Bluetooth", if (bluetoothEnabled) "켜짐" else "꺼짐 또는 확인 불가", bluetoothEnabled)
+            SetupStatusRow("WatchLink", GattTransportPresentationPolicy.forPhase(state.transportPhase).label,
+                state.transportPhase == GattTransportPhase.READY)
+            SetupStatusRow("Galaxy 인터넷", if (galaxyInternet.validatedInternet) "사용 가능" else "확인되지 않음", galaxyInternet.validatedInternet)
+            SetupStatusRow("알림 접근", if (notificationAccessGranted) "허용됨" else "설정 필요", notificationAccessGranted)
+            state.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            state.lastResult?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("연결된 앱")
-            GroupCard {
-                listOf(
-                    HomeRoute("캘린더", "", MainTab.Calendar),
-                    HomeRoute("날씨", "", MainTab.Weather),
-                    HomeRoute("연락처", "", MainTab.Contacts),
-                    HomeRoute("카메라", "", MainTab.Camera),
-                    HomeRoute("음악", "", MainTab.Music),
-                    HomeRoute("기기 찾기", "", MainTab.Find),
-                ).forEachIndexed { index, route ->
-                    if (index > 0) InsetDivider()
-                    HomeRouteRow(route) { onNavigate(route.tab) }
-                }
-            }
+        HomeGroup("시도할 수 있는 조치") {
+            HomeActionRow("연결 설정 다시 열기", "권한과 연결 코드를 순서대로 확인", MainTab.Setup) { onOpenSetup() }
+            InsetDivider()
+            HomeActionRow("알림 접근 설정", "Galaxy 앱별 알림 전달", MainTab.Notifications) { onOpenNotifications() }
+            InsetDivider()
+            HomeActionRow("고급 설정과 진단", "업데이트, 개인정보, 진단 파일", MainTab.Settings) { onOpenSettings() }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("화면")
-            GroupCard {
-                HomeRouteRow(HomeRoute("외형 및 이름", "", MainTab.Appearance)) { onNavigate(MainTab.Appearance) }
-                InsetDivider()
-                HomeRouteRow(HomeRoute("페이스 미리보기", "", MainTab.FacePreview)) { onNavigate(MainTab.FacePreview) }
-            }
+        SetupPrimaryButton("WatchLink 연결 다시 시작", onRestartLink)
+        OutlinedButton(onClick = onOpenBluetoothSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Bluetooth 설정 열기")
         }
+        TextButton(onClick = onRefreshNetwork, modifier = Modifier.fillMaxWidth()) { Text("Galaxy 인터넷 상태 다시 확인") }
     }
 }
 
@@ -906,7 +1615,7 @@ private fun WatchAppearancePage(
                 StatusPill("미리보기 기준", positive = false)
             }
             Spacer(Modifier.height(8.dp))
-            Text("사용자가 고른 외형입니다. 기기에서 직접 읽은 정보와 크기만으로는 세대·마감·GPS 여부를 확정하지 않습니다.",
+            Text("모델 정보는 워치 연결 후 표시합니다.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         GroupCard {
@@ -932,14 +1641,14 @@ private fun WatchAppearancePage(
         GroupCard {
             SectionLabel("페이스 미리보기")
             Box(
-                Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(26.dp))
+                Modifier.fillMaxWidth().height(270.dp).clip(RoundedCornerShape(26.dp))
                     .background(Color.Black),
                 contentAlignment = Alignment.Center,
             ) {
-                WatchArtwork(faceBitmap, crop, Modifier.fillMaxWidth().height(315.dp))
+                WatchArtwork(faceBitmap, crop, Modifier.fillMaxWidth().height(255.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Text("사진은 이 Galaxy 안에만 저장됩니다. Apple Watch의 현재 페이스를 읽거나 바꾸지는 않습니다.",
+            Text("Galaxy에 저장 · Apple 기본 페이스에는 적용되지 않아요.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(10.dp))
             WatchLinkGlassCapsule("사진 선택", onPickPhoto, trusted, Modifier.fillMaxWidth())
@@ -979,7 +1688,7 @@ private fun WatchAppearancePage(
             InsetDivider()
             DetailRow("watchOS", state.watchSystemVersion.ifBlank { "미제공" }, "◌")
             Spacer(Modifier.height(5.dp))
-            Text("공개 WKInterfaceDevice 항목만 표시합니다. 화면 크기는 모델·케이스 마감 추정에 사용하지 않습니다.",
+            Text("워치 앱이 제공한 정보만 표시합니다.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -998,13 +1707,23 @@ private fun AppearanceSliderRow(label: String, value: Float, range: ClosedFloati
             onValueChange = { normalized -> onChange(range.start + (range.endInclusive - range.start) * normalized) },
             onValueChangeFinished = {},
             description = "$label 조정",
-            leadingGlyph = when (label) { "확대" -> "＋"; else -> "↔" },
+            leadingGlyph = when (label) { "확대" -> "−"; else -> "↔" },
+            trailingGlyph = when (label) { "확대" -> "＋"; else -> "↔" },
         )
     }
 }
 
 @Composable
-private fun FacePreviewPage(faceBitmap: Bitmap?, crop: FaceCrop, state: LinkState) {
+private fun FacePreviewPage(
+    faceBitmap: Bitmap?,
+    crop: FaceCrop,
+    state: LinkState,
+    transferStatus: String,
+    transferRunning: Boolean,
+    transferProgress: Int,
+    transferTotal: Int,
+    onImportWatchFace: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(
             Modifier.fillMaxWidth().height(440.dp).clip(RoundedCornerShape(32.dp))
@@ -1023,6 +1742,21 @@ private fun FacePreviewPage(faceBitmap: Bitmap?, crop: FaceCrop, state: LinkStat
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             DetailRow("기기 연결", if (state.paired) "연결됨" else "연결 전", if (state.paired) "✓" else "○")
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onImportWatchFace, enabled = state.paired && !transferRunning,
+                modifier = Modifier.fillMaxWidth()) {
+                Text(if (transferRunning) "워치로 전송 중" else "Apple 페이스 파일 가져오기")
+            }
+            Text(".watchface 파일만 보냅니다. 가져오기는 Apple Watch에서 승인해야 합니다.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (transferStatus.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(transferStatus, style = MaterialTheme.typography.bodySmall)
+            }
+            if (transferRunning && transferTotal > 0) {
+                Spacer(Modifier.height(4.dp))
+                LinearProgressIndicator(progress = { transferProgress.toFloat() / transferTotal }, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -1139,7 +1873,11 @@ private fun FeatureGalleryPage(onNavigate: (MainTab) -> Unit) {
             FeatureEntry("날씨", "도시 선택", MainTab.Weather),
             FeatureEntry("연락처", "직접 선택", MainTab.Contacts),
             FeatureEntry("카메라", "WatchLink 카메라", MainTab.Camera),
-            FeatureEntry("음악과 기기 찾기", "연결 필요", MainTab.Link),
+            FeatureEntry("음악", "미디어 권한", MainTab.Music),
+            FeatureEntry("기기 찾기", "연결 필요", MainTab.Find),
+        ),
+        "현황" to listOf(
+            FeatureEntry("기능 상태", "83개 기능", MainTab.Discover),
         ),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1186,19 +1924,22 @@ private fun FeatureEntryRow(entry: FeatureEntry, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DiscoverPage(activity: MainActivity, onNavigate: (MainTab) -> Unit) {
+private fun DiscoverPage(activity: MainActivity) {
     val inventory = remember(activity) { runCatching { FeatureInventory.load(activity) }.getOrDefault(emptyList()) }
+    val appVersion = remember(activity) {
+        runCatching { activity.packageManager.getPackageInfo(activity.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
     var query by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("전체") }
     val statusCounts = remember(inventory) { inventory.groupingBy { it.status }.eachCount() }
-    val filters = listOf("전체", "구현", "부분", "미구현·조사", "시스템 제한", "미검증")
+    val filters = listOf("전체", "구현", "부분", "미구현", "제한·조사", "미검증")
     val filtered = remember(inventory, query, selectedFilter) {
         inventory.filter { item ->
             val statusMatch = when (selectedFilter) {
                 "구현" -> item.status == "IMPLEMENTED_UNVERIFIED"
                 "부분" -> item.status == "PARTIAL"
-                "미구현·조사" -> item.status == "NOT_IMPLEMENTED" || item.status == "RESEARCH"
-                "시스템 제한" -> item.status == "OS_BLOCKED"
+                "미구현" -> item.status == "NOT_IMPLEMENTED"
+                "제한·조사" -> item.status == "OS_BLOCKED" || item.status == "RESEARCH"
                 "미검증" -> item.status == "NOT_TESTED"
                 else -> true
             }
@@ -1207,24 +1948,28 @@ private fun DiscoverPage(activity: MainActivity, onNavigate: (MainTab) -> Unit) 
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GroupCard {
-            SectionLabel("기능 호환성")
-            Text("V5 기준 83개 기능을 구현 상태와 기술적 제한까지 표시합니다.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusSummary(Modifier.weight(1f), "구현", statusCounts["IMPLEMENTED_UNVERIFIED"] ?: 0, Color(0xFF34C759))
-                StatusSummary(Modifier.weight(1f), "부분", statusCounts["PARTIAL"] ?: 0, Color(0xFFFF9F0A))
-                StatusSummary(Modifier.weight(1f), "미구현", statusCounts["NOT_IMPLEMENTED"] ?: 0, Color(0xFFFF453A))
+        GroupCard(modifier = Modifier.testTag("feature-status-summary")) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("기능 상태", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Text("v$appVersion · ${inventory.size}개", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                StatusSummary(Modifier.weight(1f), "●", "구현", statusCounts["IMPLEMENTED_UNVERIFIED"] ?: 0, Color(0xFF34C759))
+                StatusSummary(Modifier.weight(1f), "△", "부분", statusCounts["PARTIAL"] ?: 0, Color(0xFFFF9F0A))
+                StatusSummary(Modifier.weight(1f), "×", "미구현", statusCounts["NOT_IMPLEMENTED"] ?: 0, Color(0xFFFF453A))
             }
             Spacer(Modifier.height(8.dp))
-            Text("구현으로 표시된 항목도 Galaxy와 Series 7 실기기에서 검증된 것은 아닙니다.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("시스템 제한 ${statusCounts["OS_BLOCKED"] ?: 0} · 조사 중 ${statusCounts["RESEARCH"] ?: 0} · 기기 확인 대기 ${statusCounts["NOT_TESTED"] ?: 0}",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = { onNavigate(MainTab.Link) }, modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(15.dp)) { Text("연결 화면 열기", fontWeight = FontWeight.SemiBold) }
+            Text("● 구현 · 실제 Galaxy/워치 미검증   △ 일부만 됨   × 미구현",
+                Modifier.testTag("feature-status-legend"), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val otherCount = (statusCounts["OS_BLOCKED"] ?: 0) + (statusCounts["RESEARCH"] ?: 0) + (statusCounts["NOT_TESTED"] ?: 0)
+            if (otherCount > 0) {
+                Text("시스템 제한·조사·검증 대기 ${otherCount}개", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         OutlinedTextField(
             value = query,
@@ -1232,7 +1977,7 @@ private fun DiscoverPage(activity: MainActivity, onNavigate: (MainTab) -> Unit) 
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(17.dp),
-            placeholder = { Text("기능 이름 또는 ID 검색") },
+            placeholder = { Text("기능 검색") },
             leadingIcon = { Text("⌕", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1244,27 +1989,32 @@ private fun DiscoverPage(activity: MainActivity, onNavigate: (MainTab) -> Unit) 
                 )
             }
         }
+        Text("${filtered.size}개 표시", modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (inventory.isEmpty()) {
             GroupCard { Text("기능 목록을 불러오지 못했습니다.", color = MaterialTheme.colorScheme.error) }
         } else {
-            Text("${filtered.size}개 항목", modifier = Modifier.padding(horizontal = 4.dp),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            filtered.forEach { item -> FeatureInventoryRow(item) }
+            GroupCard(modifier = Modifier.testTag("feature-status-list")) {
+                filtered.forEachIndexed { index, item ->
+                    if (index > 0) InsetDivider()
+                    FeatureInventoryRow(item)
+                }
+                if (filtered.isEmpty()) Text("검색 결과가 없습니다.", Modifier.padding(vertical = 12.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Text("Apple Watch 최초 설정은 iPhone에서 해야 합니다. WatchLink 앱 설치 뒤에는 Galaxy와 워치가 BLE로 통신합니다. 백그라운드와 인터넷 경로는 운영체제·서버 조건의 영향을 받습니다.",
-            modifier = Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun StatusSummary(modifier: Modifier, label: String, count: Int, color: Color) {
-    Row(modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.09f)).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+private fun StatusSummary(modifier: Modifier, symbol: String, label: String, count: Int, color: Color) {
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.09f)).padding(horizontal = 8.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(symbol, color = color, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Column {
             Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1272,30 +2022,33 @@ private fun StatusSummary(modifier: Modifier, label: String, count: Int, color: 
 @Composable
 private fun FeatureInventoryRow(item: FeatureInventoryItem) {
     var expanded by remember(item.id) { mutableStateOf(false) }
-    val (label, color) = when (item.status) {
-        "IMPLEMENTED_UNVERIFIED" -> "구현 · 미검증" to Color(0xFF34C759)
-        "PARTIAL" -> "부분 구현" to Color(0xFFFF9F0A)
-        "NOT_IMPLEMENTED" -> "미구현" to Color(0xFFFF453A)
-        "OS_BLOCKED" -> "시스템 제한" to Color(0xFF8E8E93)
-        "RESEARCH" -> "조사 중" to Color(0xFF5E5CE6)
-        else -> "미검증" to Color(0xFF8E8E93)
+    val (symbol, label, color) = when (item.status) {
+        "IMPLEMENTED_UNVERIFIED" -> Triple("●", "구현 · 미검증", Color(0xFF34C759))
+        "PARTIAL" -> Triple("△", "일부 구현", Color(0xFFFF9F0A))
+        "NOT_IMPLEMENTED" -> Triple("×", "미구현", Color(0xFFFF453A))
+        "OS_BLOCKED" -> Triple("—", "시스템 제한", Color(0xFF8E8E93))
+        "RESEARCH" -> Triple("?", "조사 중", Color(0xFF5E5CE6))
+        else -> Triple("○", "검증 대기", Color(0xFF8E8E93))
     }
-    GroupCard {
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(item.id, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+    Column {
+        Row(
+            Modifier.fillMaxWidth().testTag("feature-${item.id}")
+                .clickable { expanded = !expanded }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(symbol, Modifier.width(28.dp), color = color, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(item.title, Modifier.weight(1f).padding(horizontal = 6.dp),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
             Text(if (expanded) "⌃" else "⌄", modifier = Modifier.padding(start = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnimatedVisibility(visible = expanded, enter = expandVertically(tween(180)) + fadeIn(tween(160)),
             exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.padding(start = 34.dp, bottom = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                InventoryDetail("ID", item.id)
                 InventoryDetail("구현 경로", item.scope)
                 InventoryDetail("필요 조건", item.requirements)
                 InventoryDetail("제한·대안", item.limitation)
@@ -1366,6 +2119,8 @@ private fun NotificationPage(
     observed: Set<String>,
     allowed: Set<String>,
     connected: Boolean,
+    appNotificationsAllowed: Boolean,
+    onRequestAppNotifications: () -> Unit,
     onTestNotification: () -> Boolean,
     onAllowedChange: (String, Boolean) -> Unit,
 ) {
@@ -1386,6 +2141,10 @@ private fun NotificationPage(
     GroupCard {
         SectionLabel("알림 접근")
         DetailRow("상태", if (listenerEnabled) "허용됨" else "설정 필요", if (listenerEnabled) "✓" else "!")
+        if (Build.VERSION.SDK_INT >= 33 && !appNotificationsAllowed) {
+            Spacer(Modifier.height(7.dp))
+            WatchLinkGlassCapsule("WatchLink 알림 허용", onRequestAppNotifications, true, Modifier.fillMaxWidth())
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = { activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
@@ -1613,8 +2372,9 @@ private fun CallPage(
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         endpoints.forEach { endpoint ->
                             val select: (Boolean) -> Unit = { requested ->
-                                if (requested) callActionStatus = CallBridge.active?.setAudioEndpoint(endpoint.id)
-                                    ?: "Telecom 통화 연결을 사용할 수 없습니다."
+                                if (requested) callActionStatus = if (Build.VERSION.SDK_INT >= 34)
+                                    CallBridge.active?.setAudioEndpoint(endpoint.id) ?: "Telecom 통화 연결을 사용할 수 없습니다."
+                                else "통화 출력 선택에는 Android 14 이상이 필요합니다."
                             }
                             FilterChip(
                                 selected = endpoint.current,
@@ -1839,30 +2599,55 @@ private fun SettingsPage(
     onWatchBatteryLowThresholdChange: (Int) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    designMode: WatchLinkDesignMode,
+    onDesignModeChange: (WatchLinkDesignMode) -> Unit,
     onNavigate: (MainTab) -> Unit,
     diagnosticExportStatus: String,
     onExportDiagnostics: () -> Unit,
 ) {
+    var showAdvancedSettings by rememberSaveable { mutableStateOf(false) }
     val notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(activity).contains(activity.packageName)
     val healthAvailable = HealthConnectClient.getSdkStatus(activity) == HealthConnectClient.SDK_AVAILABLE
     var usbSnapshot by remember(activity) { mutableStateOf(UsbHostDiagnostics.inspect(activity)) }
+    var freshnessNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            freshnessNowMs = System.currentTimeMillis()
+        }
+    }
     val lastSeen = state.lastSeen?.let {
         DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()))
     } ?: "없음"
     GroupCard {
-        SectionLabel("화면 스타일")
-        Text("WatchLink 색상 모드", Modifier.padding(top = 4.dp),
+        SectionLabel("앱 외형")
+        Text("제품군 디자인", Modifier.padding(top = 4.dp),
             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            WatchLinkDesignMode.entries.forEach { option ->
+                val selected = designMode == option
+                if (selected) {
+                    Button(onClick = { onDesignModeChange(option) }, modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(17.dp)) { Text(option.title, maxLines = 1) }
+                } else {
+                    OutlinedButton(onClick = { onDesignModeChange(option) }, modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(17.dp)) { Text(option.title, maxLines = 1) }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        SectionLabel("화면 밝기")
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("system" to "기기", "light" to "라이트", "dark" to "다크").forEach { (value, label) ->
                 val selected = themeMode == value
                 if (selected) {
-                    Button(onClick = { onThemeModeChange(value) }, modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp), shape = CircleShape) { Text(label, maxLines = 1) }
+                    Button(onClick = { onThemeModeChange(value) }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(16.dp)) { Text(label, maxLines = 1) }
                 } else {
-                    OutlinedButton(onClick = { onThemeModeChange(value) }, modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp), shape = CircleShape) { Text(label, maxLines = 1) }
+                    OutlinedButton(onClick = { onThemeModeChange(value) }, modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp), shape = RoundedCornerShape(16.dp)) { Text(label, maxLines = 1) }
                 }
             }
         }
@@ -1870,14 +2655,35 @@ private fun SettingsPage(
     GroupCard {
         SectionLabel("WatchLink 기능")
         listOf(
+            HomeRoute("워치 연결", "", MainTab.Setup),
             HomeRoute("외형과 페이스 미리보기", "", MainTab.Appearance),
             HomeRoute("전체 기능 목록", "", MainTab.Gallery),
-            HomeRoute("호환성과 제한 사항", "", MainTab.Discover),
+            HomeRoute("기능 상태", "", MainTab.Discover),
+            HomeRoute("사용 방법", "", MainTab.Help),
+            HomeRoute("문제 해결", "", MainTab.Troubleshooting),
         ).forEachIndexed { index, route ->
             if (index > 0) InsetDivider()
             HomeRouteRow(route) { onNavigate(route.tab) }
         }
     }
+    GroupCard {
+        Row(
+            Modifier.fillMaxWidth().testTag("settings-advanced-toggle")
+                .clickable { showAdvancedSettings = !showAdvancedSettings }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(if (showAdvancedSettings) "고급 설정 숨기기" else "고급 설정", style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium)
+                Text("업데이트 · 개인정보 · 진단", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(if (showAdvancedSettings) "⌃" else "⌄", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    AnimatedVisibility(showAdvancedSettings, enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+        exit = shrinkVertically(tween(140)) + fadeOut(tween(120))) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
     GroupCard {
         SectionLabel("앱 업데이트")
         DetailRow("설치된 버전", "v$appVersion", "↻")
@@ -1929,6 +2735,7 @@ private fun SettingsPage(
         Spacer(Modifier.height(7.dp))
         Text(state.settingsStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    RelaySettingsSection(activity)
     var thresholdPreview by remember(watchBatteryLowThreshold) { mutableIntStateOf(watchBatteryLowThreshold) }
     GroupCard {
         SectionLabel("워치 배터리 알림")
@@ -1941,6 +2748,7 @@ private fun SettingsPage(
             onValueChangeFinished = { onWatchBatteryLowThresholdChange(thresholdPreview) },
             description = "워치 배터리 경고 임계값 ${thresholdPreview}%",
             leadingGlyph = "▰",
+            tickFractions = List(25) { (it + 1) / 25f },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("5%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1997,11 +2805,13 @@ private fun SettingsPage(
         DetailRow("WatchLink BLE", if (state.paired) "연결됨" else "연결 안 됨", "◌")
         InsetDivider()
         DetailRow("Galaxy 배터리", state.galaxyBattery?.let {
-            "$it%${if (state.galaxyCharging == true) " · 충전 중" else ""}"
+            "$it%${if (state.galaxyCharging == true) " · 충전 중" else ""}" +
+                if (BatteryFreshnessPolicy.isFresh(state.galaxyBatteryUpdatedAt, freshnessNowMs)) "" else " · 오래된 정보"
         } ?: "—", "▰")
         InsetDivider()
         DetailRow("워치 배터리", state.watchBattery?.let {
-            "$it%${if (state.watchCharging == true) " · 충전 중" else ""}"
+            "$it%${if (state.watchCharging == true) " · 충전 중" else ""}" +
+                if (BatteryFreshnessPolicy.isFresh(state.watchBatteryUpdatedAt, freshnessNowMs)) "" else " · 오래된 정보"
         } ?: "—", "▰")
         InsetDivider()
         DetailRow("마지막 통신", lastSeen, "↗")
@@ -2076,6 +2886,123 @@ private fun SettingsPage(
             ) { Text("Android 앱 권한 관리") }
         }
     }
+        }
+    }
+}
+
+@Composable
+private fun RelaySettingsSection(activity: MainActivity) {
+    val store = remember(activity) { RelayConfigStore(activity.applicationContext) }
+    val saved = remember(store) { store.load() }
+    var configured by remember { mutableStateOf(saved != null) }
+    val liveStatus by LinkRuntime.relayStatus.collectAsState()
+    var baseUrl by remember { mutableStateOf(saved?.baseUrl.orEmpty()) }
+    var pairId by remember { mutableStateOf(saved?.pairId ?: "watchlink-pair") }
+    var localDeviceId by remember { mutableStateOf(saved?.localDeviceId ?: "galaxy") }
+    var remoteDeviceId by remember { mutableStateOf(saved?.remoteDeviceId ?: "watch") }
+    var bearerToken by remember { mutableStateOf(saved?.bearerToken.orEmpty()) }
+    var watchBearerToken by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(if (saved == null) "서버 자격증명을 등록하면 HTTPS relay를 사용할 수 있습니다." else "relay 설정을 기기에 저장했습니다.") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    GroupCard {
+        SectionLabel("인터넷 relay")
+        Text("서버 주소와 이 Galaxy 기기용 bearer token을 입력합니다. token은 Android Keystore로 암호화해 저장하며 로그나 진단 파일에 넣지 않습니다.",
+            Modifier.padding(top = 5.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(baseUrl, { baseUrl = it.take(220) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("HTTPS relay 주소") }, singleLine = true,
+            placeholder = { Text("https://relay.example") })
+        OutlinedTextField(pairId, { pairId = it.take(128) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("pair ID") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(localDeviceId, { localDeviceId = it.take(128) }, modifier = Modifier.weight(1f),
+                label = { Text("이 기기 ID") }, singleLine = true)
+            OutlinedTextField(remoteDeviceId, { remoteDeviceId = it.take(128) }, modifier = Modifier.weight(1f),
+                label = { Text("워치 ID") }, singleLine = true)
+        }
+        OutlinedTextField(bearerToken, { bearerToken = it.take(128) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("이 기기의 bearer token") }, singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val config = RelayAppConfig(baseUrl.trimEnd('/'), pairId, localDeviceId, remoteDeviceId, bearerToken)
+                val stored = store.save(config)
+                configured = stored
+                status = if (stored) {
+                    bearerToken = ""
+                    "Galaxy용 설정을 Keystore에 암호화해 저장했습니다. Watch용 token을 아래에서 BLE로 전달할 수 있습니다."
+                } else "설정 형식을 확인해 주세요. 운영 서버는 HTTPS가 필요합니다."
+            }, modifier = Modifier.weight(1f)) { Text("안전하게 저장") }
+            OutlinedButton(onClick = {
+                val config = RelayAppConfig(baseUrl.trimEnd('/'), pairId, localDeviceId, remoteDeviceId, bearerToken)
+                if (!RelayConfigPolicy.valid(config, allowLocalHttp = BuildConfig.DEBUG)) {
+                    status = "먼저 유효한 relay 설정을 저장해 주세요."
+                    return@OutlinedButton
+                }
+                busy = true
+                scope.launch(Dispatchers.IO) {
+                    val result = runCatching { RelayHttpClient().authenticatedProbe(config) }.getOrDefault(false)
+                    withContext(Dispatchers.Main) {
+                        status = if (result) "HTTPS nonce와 Galaxy token 인증 inbox 응답을 확인했습니다. Watch 경로는 별도 상태입니다."
+                            else "서버 또는 Galaxy token 확인 실패 · 주소, TLS, pair 및 device token을 확인해 주세요"
+                        busy = false
+                    }
+                }
+            }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (busy) "확인 중…" else "서버 확인") }
+        }
+        if (configured) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(watchBearerToken, { watchBearerToken = it.take(128) }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Watch 전용 bearer token") }, singleLine = true,
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            OutlinedButton(onClick = {
+                val config = store.load() ?: run { status = "Galaxy relay 설정을 먼저 저장해 주세요."; return@OutlinedButton }
+                if (!watchBearerToken.matches(Regex("[A-Za-z0-9_-]{40,128}"))) {
+                    status = "Watch용 token 형식을 확인해 주세요."
+                    return@OutlinedButton
+                }
+                activity.sendRelaySetupToWatch(config, watchBearerToken)
+                watchBearerToken = ""
+                status = "Watch용 token을 앱 암호화 BLE로 전달 요청했습니다. Watch 수신 ACK와 서버 nonce 확인을 기다립니다."
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Watch에 암호화 설정 보내기")
+            }
+            Text("Watch token은 Galaxy의 relay 설정에 저장하지 않습니다. 이 버튼은 신뢰된 WatchLink BLE 페어링에서만 동작합니다.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                activity.command(BleLinkService.ACTION_START)
+                activity.command(BleLinkService.ACTION_RELAY_SYNC)
+                status = "앱 relay 동기화를 요청했습니다. 서버 보관과 Watch 수신은 별도 상태입니다."
+            }, modifier = Modifier.fillMaxWidth()) { Text("양방향 relay 동기화") }
+            Text(liveStatus, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = {
+                val config = store.load() ?: run { status = "저장 설정을 읽지 못했습니다."; return@OutlinedButton }
+                busy = true
+                scope.launch(Dispatchers.IO) {
+                    val revoked = runCatching { RelayHttpClient().revoke(config).optBoolean("revoked") }.getOrDefault(false)
+                    withContext(Dispatchers.Main) {
+                        if (revoked) {
+                            store.clear()
+                            configured = false
+                            baseUrl = ""
+                            pairId = "watchlink-pair"
+                            localDeviceId = "galaxy"
+                            remoteDeviceId = "watch"
+                            bearerToken = ""
+                            status = "서버 pair revoke 완료 · 이 기기의 설정을 삭제했습니다. Watch에도 새 설정이 필요합니다."
+                        } else status = "서버 revoke 실패 · 설정과 자격증명은 보존했습니다. 연결을 확인하고 다시 시도해 주세요."
+                        busy = false
+                    }
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("서버 pair 해제 및 설정 삭제") }
+        }
+        Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("서버를 배포하거나 token을 발급하지 않았습니다. pair/device용 token은 로컬 provisioning 후 입력합니다.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
@@ -2097,7 +3024,7 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
         else listOf(Color.White.copy(alpha = 0.93f), Color(0xFFF8F8FB).copy(alpha = 0.90f)),
     )
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 7.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 7.dp)
             .shadow(10.dp, shape)
             .clip(shape)
             .background(glass)
@@ -2125,7 +3052,8 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
             Column(
                 Modifier.weight(1f).height(54.dp).clip(CircleShape)
                     .background(colors.primary.copy(alpha = progress * if (dark) 0.19f else 0.11f))
-                    .clickable { onSelect(item) }
+                    .testTag("primary-tab-${item.name.lowercase()}")
+                    .selectable(selected = active, onClick = { onSelect(item) }, role = Role.Tab)
                     .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 520f))
                     .padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -2142,14 +3070,17 @@ private fun WatchLinkTabBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
 @Composable
 internal fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(WatchLinkDesignTokens.GroupCornerRadius)
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(
             modifier.fillMaxWidth()
                 .clip(shape)
                 .background(colors.surface)
                 .border(1.dp, colors.outline.copy(alpha = 0.07f), shape)
-                .padding(horizontal = 17.dp, vertical = 7.dp),
+                .padding(
+                    horizontal = WatchLinkDesignTokens.GroupHorizontalPadding,
+                    vertical = WatchLinkDesignTokens.GroupVerticalPadding,
+                ),
             verticalArrangement = Arrangement.spacedBy(0.dp),
             content = content,
         )
@@ -2311,6 +3242,12 @@ private fun NavigationGlyph(tab: MainTab, color: Color, size: androidx.compose.u
                 path.lineTo(this.size.width * .61f, this.size.height * .37f)
                 drawPath(path, color, style = Stroke(line, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
+            MainTab.Tutorial, MainTab.Setup, MainTab.Help, MainTab.Troubleshooting -> {
+                drawCircle(color, this.size.width * .40f, androidx.compose.ui.geometry.Offset(this.size.width * .5f, this.size.height * .5f), style = Stroke(line))
+                drawCircle(color, this.size.width * .06f, androidx.compose.ui.geometry.Offset(this.size.width * .5f, this.size.height * .34f))
+                drawLine(color, androidx.compose.ui.geometry.Offset(this.size.width * .5f, this.size.height * .48f),
+                    androidx.compose.ui.geometry.Offset(this.size.width * .5f, this.size.height * .69f), line, cap = StrokeCap.Round)
+            }
             MainTab.Link -> Unit
         }
     }
@@ -2375,17 +3312,18 @@ private fun StatusPill(text: String, positive: Boolean) {
 
 @Composable
 private fun DetailRow(title: String, value: String, glyph: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = WatchLinkDesignTokens.GroupRowMinimumHeight), verticalAlignment = Alignment.CenterVertically) {
         Text(glyph, modifier = Modifier.width(28.dp), color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Spacer(Modifier.width(WatchLinkDesignTokens.ControlColumnGap))
+        Text(value, Modifier.widthIn(max = 140.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun SettingsSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    WatchLinkToggle(title, subtitle, checked, onCheckedChange = onCheckedChange)
+    WatchLinkToggle(title, subtitle, checked, onCheckedChange = onCheckedChange, insetPadding = 0.dp)
 }
 
 @Composable

@@ -13,6 +13,18 @@ class AppUpdateManagerTest {
     }
 
     @Test
+    fun currentStatusDistinguishesInstalledBuildAheadOfPublicRelease() {
+        assertEquals(
+            "설치된 빌드가 최신 공개 버전보다 새롭습니다 · 0.7.9",
+            AppUpdateManager.currentVersionStatus("0.7.9", "0.7.6"),
+        )
+        assertEquals(
+            "최신 버전입니다 · 0.7.9",
+            AppUpdateManager.currentVersionStatus("0.7.9", "0.7.9"),
+        )
+    }
+
+    @Test
     fun latestReleaseFindsNamedApkAndChecksum() {
         val check = AppUpdateManager.parseLatestRelease(
             json = """

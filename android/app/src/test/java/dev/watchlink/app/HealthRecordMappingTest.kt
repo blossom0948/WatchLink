@@ -33,4 +33,11 @@ class HealthRecordMappingTest {
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING, HealthRecordMapping.exerciseType("hiit"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT, HealthRecordMapping.exerciseType("other"))
     }
+
+    @Test
+    fun usesOwnStableExerciseNamesForCsvExport() {
+        assertEquals("walking", HealthRecordMapping.exerciseTypeName(ExerciseSessionRecord.EXERCISE_TYPE_WALKING))
+        assertEquals("cycling", HealthRecordMapping.exerciseTypeName(ExerciseSessionRecord.EXERCISE_TYPE_BIKING))
+        assertEquals("type_999", HealthRecordMapping.exerciseTypeName(999))
+    }
 }

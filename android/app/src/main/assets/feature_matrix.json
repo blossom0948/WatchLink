@@ -5,8 +5,8 @@
     "status": "IMPLEMENTED_UNVERIFIED",
     "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
     "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+    "limitation": "SAS/키 신뢰 경로가 있습니다. pairing 뒤 matching encrypted ping 앱 ACK 전에는 READY를 표시하지 않습니다. 자동 검사는 정책과 빌드만 확인하며 실제 Galaxy·Series 7 전송이나 OEM 동작은 입증하지 않습니다.",
+    "evidence": "2026-12-22 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
   },
   {
     "id": "LINK02",
@@ -14,17 +14,17 @@
     "status": "IMPLEMENTED_UNVERIFIED",
     "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
     "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "Android GATT disconnect schedules a guarded advertisement restart and transient advertiser errors use bounded backoff; unsupported/oversized advertising stops with an error. Watch CoreBluetooth state restoration and known-peer reconnect are enabled. Automated policy tests cover stale restart guards and retry timing. OEM radio and physical reconnect timing remain unverified.",
-    "evidence": "2026-12-21 · ./scripts/test.sh + generic watchOS device compile · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+    "limitation": "Android GATT disconnect schedules guarded advertisement restart and transient advertiser errors use bounded backoff. Watch CoreBluetooth restoration, typed radio states and known-peer reconnect are enabled. Foreground watchOS checks due outbox items once per second, while OS suspension can stop execution. OEM radio and physical reconnect timing remain unverified.",
+    "evidence": "2026-12-22 · ./scripts/test.sh + generic watchOS device compile · Series 7/Galaxy physical NOT_RUN · BLE GATT"
   },
   {
     "id": "LINK03",
     "title": "연결 방식 선택·상태 진단",
     "status": "PARTIAL",
-    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
-    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "Status now reports only the implemented BLE path. Relay, ACK latency and real device transitions are absent. Show BLE and its last-seen/error data without claiming an internet path.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · android/app/src/main/java/dev/watchlink/app/DurableMessageOutbox.kt · android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · android/app/src/main/java/dev/watchlink/app/OutboxAckPolicy.kt · android/app/src/main/java/dev/watchlink/app/GattTransportPhase.kt · apple/WatchLinkWatch/WatchLinkManager.swift · apple/WatchLinkShared/SecurePairing.swift",
+    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · configured relay credential · watchOS Bluetooth authorization",
+    "limitation": "Android/WatchLink 앱이 BLE phase와 relay health/queue 상태를 별도로 표시합니다. pairing 완료 뒤 encrypted ping receipt만 BLE READY가 되고, relay health success는 Watch BLE peer receipt로 승격하지 않습니다. Relay client는 local server로 검사됐으나 composite transport chooser, MTU/physical transition metrics, hosted network freshness evidence는 미완료입니다.",
+    "evidence": "2026-12-22 · Android native client↔Python relay local round trip + Swift smoke · Series 7/Galaxy physical NOT_RUN · BLE GATT / HTTPS"
   },
   {
     "id": "LINK04",
@@ -47,38 +47,38 @@
   {
     "id": "LINK06",
     "title": "원거리 인터넷 연동",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
-    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "현재 실제 앱 경로와 별도 통신망 기능의 구현 수준이 다릅니다. BLE에서 가능한 기능만 사용하고 네트워크 미구현 상태를 표시합니다.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+    "status": "PARTIAL",
+    "scope": "relay/durable_server.py · relay/apns_provider.py · android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "paired persistent ECDH identity · per-device relay token · reachable HTTPS server · Watch push capability and APNs server credentials for push alerts",
+    "limitation": "Android/Watch native HTTPS clients now submit and poll E2EE envelopes, validate pair/device-bound metadata, persist the same encrypted bytes across retries, and ACK through the durable inbox. Watch-specific settings and bearer token can be sent from Galaxy over SAS-authenticated encrypted BLE. Pair token generation still uses local provisioning and the relay remains loopback-only. Public TLS and server-side credential issuance are absent.",
+    "evidence": "2026-12-22 · Android build/104 unit tests including native client ↔ local Python durable-server round trip · watchOS generic build · 38 Python relay tests · hosted TLS/physical native-client integration NOT_RUN · HTTPS relay + BLE fallback"
   },
   {
     "id": "LINK07",
     "title": "BLE↔인터넷 자동 전환",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
-    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "Python transport harness is not wired into Android/watchOS and has no durable production outbox. BLE-only nearby delivery until native relay integration is complete.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · apple/WatchLinkWatch/WatchLinkManager.swift · relay/durable_server.py",
+    "requirements": "trusted pairing · explicitly configured relay URL and per-device token · internet access on each endpoint",
+    "limitation": "Both apps now use the durable app outbox over BLE when ready and the authenticated HTTPS relay when BLE is unavailable. Relay polling and status are connected to the app. Watch setup can be delivered over the authenticated BLE pairing. Android foreground service polling and Watch app scheduling remain best-effort. Real transition/duplicate behavior on physical devices is unverified.",
+    "evidence": "2026-12-22 · Android build/104 unit tests including native client ↔ local Python durable-server round trip · watchOS generic build · server API tests · physical Galaxy/Series 7 and hosted relay transition NOT_RUN · BLE / HTTPS"
   },
   {
     "id": "LINK08",
     "title": "GPS 워치 인터넷 연결 공유",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
-    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "GPS Apple Watch has no LTE modem. Hotspot behavior is an internet/network path, not a BLE feature. Use a nearby phone hotspot if supported. No guarantee from the watch alone.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · HTTPS/APNs 연구"
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/GalaxyOnlyConnectivity.kt · android/app/src/main/java/dev/watchlink/app/MainActivity.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "requirements": "Android 16/API 36 for app hotspot request · user approval/OEM support · watch joined to Galaxy hotspot · direct Watch HTTPS availability",
+    "limitation": "Galaxy internet validation, an explicit hotspot-start attempt, Settings fallback, and a nonce-verified Watch-originated HTTPS probe are implemented. API success does not prove that the Watch joined the hotspot or that a service is reachable. Watch Wi-Fi selection and the real Galaxy/Series 7 path require manual setup and device verification. GPS model has no LTE modem.",
+    "evidence": "2026-12-22 · Android build/unit tests · watchOS generic build · physical hotspot association NOT_RUN · Android tethering / Watch URLSession"
   },
   {
     "id": "LINK09",
     "title": "기기 등록 해제·재등록",
     "status": "PARTIAL",
-    "scope": "android/app/src/main/java/dev/watchlink/app/BleLinkService.kt · apple/WatchLinkWatch/WatchLinkManager.swift · shared protocol",
-    "requirements": "Android BLE permissions · foreground service · user SAS confirmation · watchOS Bluetooth authorization",
-    "limitation": "Local pairing reset exists, but relay revocation and durable queue cleanup are not applicable yet. Reset WatchLink trust while leaving Apple’s official pairing untouched.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · BLE GATT"
+    "scope": "android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · apple/WatchLinkWatch/WatchLinkManager.swift · relay/durable_server.py",
+    "requirements": "configured device-specific bearer token · reachable relay for server revoke",
+    "limitation": "Both apps expose authenticated server pair revoke and clear local relay credentials/ciphertext cache on success. The relay atomically revokes all pair tokens and clears pending envelopes. Local Python durable server revoke is covered by Android native client round trip and Python tests. BLE unpair is still a separate action, fresh-pair provisioning remains out-of-band, and offline revoke behavior has not been device-tested.",
+    "evidence": "2026-12-22 · Android native client↔Python relay local round trip · 38 Python API/revoke tests · physical pair-revoke flow NOT_RUN · HTTPS relay"
   },
   {
     "id": "LINK10",
@@ -111,19 +111,19 @@
     "id": "N03",
     "title": "사진 알림·첨부 미리보기",
     "status": "PARTIAL",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · NotificationContentPolicy.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
     "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
-    "limitation": "Android sends only EXTRA_PICTURE at a strict small BLE size. Other attachment types are not read. Deliver title/body without an image.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+    "limitation": "Big-picture Bitmap/Icon and notification large icon are decoded through the public notification payload, capped at 256 px and 3 KB JPEG. MessagingStyle falls back to the last three text messages, capped at 1,000 characters. Arbitrary attachment/content URIs and original app storage are not read. Physical app payloads remain untested.",
+    "evidence": "2026-12-21 · Android unit tests + generic watchOS build · Series 7/Galaxy physical NOT_RUN · NotificationListener → encrypted BLE · APNs 미구현"
   },
   {
     "id": "N04",
     "title": "알림 새로고침·취소·그룹화",
     "status": "IMPLEMENTED_UNVERIFIED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift · WatchLinkWatchApp.swift · NotificationSnapshotReconciler",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · android/app/src/main/java/dev/watchlink/app/NotificationActionPolicy.kt · apple/WatchLinkWatch/WatchLinkManager.swift · NotificationSnapshotReconciler",
     "requirements": "Android notification-listener access · per-app opt-in · authenticated BLE",
-    "limitation": "Watch can manually request a bounded active-notification snapshot. The WatchLink list reconciles only after a matching completed snapshot, mirrors source removal and supports source-backed dismissal. The native Apple notification center remains unavailable to this app.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → grouped WatchLink UI"
+    "limitation": "Allowlist/sensitive/ongoing/service filters run before latest-40 selection. Mirror IDs are opaque and process-local, removals are sent only for mapped sources, and a matching completed snapshot reconciles the WatchLink list. Source notifications are revalidated before actions. Apple system notification center remains unavailable.",
+    "evidence": "2026-12-21 · Android action policy tests + Xcode compile · Series 7/Galaxy physical NOT_RUN · NotificationListener → grouped WatchLink UI"
   },
   {
     "id": "N05",
@@ -147,19 +147,19 @@
     "id": "N07",
     "title": "알림 미루기·지우기",
     "status": "IMPLEMENTED_UNVERIFIED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift · notification_dismiss",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · android/app/src/main/java/dev/watchlink/app/NotificationActionPolicy.kt · apple/WatchLinkWatch/WatchLinkManager.swift · notification_dismiss · snooze",
     "requirements": "Android notification-listener access · app allowlist · authenticated BLE",
-    "limitation": "Watch can ask the Galaxy to snooze an active mirrored notification or cancel it through NotificationListenerService. Galaxy OS removal is mirrored back. Read receipts remain unsupported.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE"
+    "limitation": "Reply, snooze, dismiss and read-request paths revalidate active opaque mirror ID, package, current allowlist and original action ownership where applicable. Action ledger blocks duplicate dispatch; stale or replaced sources fail closed. Removal callback mirrors OS cancellation. Actual Samsung/original-app callbacks require device tests.",
+    "evidence": "2026-12-21 · Android action policy tests + Xcode compile · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE"
   },
   {
     "id": "N08",
-    "title": "메시지 실제 읽음 처리",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
-    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
-    "limitation": "No generic Android API confirms an original app message was read. Label local dismissal separately from source read state.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+    "title": "메시지 읽음 처리 요청",
+    "status": "IMPLEMENTED_UNVERIFIED",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · android/app/src/main/java/dev/watchlink/app/NotificationActionPolicy.kt · apple/WatchLinkWatch/WatchLinkManager.swift · notification_mark_read",
+    "requirements": "NotificationListener access · source action must use semantic MARK_AS_READ · V8 peer capability",
+    "limitation": "Watch UI shows “읽음 처리 요청” only when the source notification exposes a trusted semantic mark-as-read PendingIntent. Android invokes that original action after revalidating source and lock policy. Result is a request-issued message only. Generic readback or source-app confirmation is unavailable.",
+    "evidence": "2026-12-21 · Android policy tests + protocol fixture · physical app PendingIntent NOT_RUN · notification listener → encrypted BLE"
   },
   {
     "id": "N09",
@@ -174,19 +174,19 @@
     "id": "N10",
     "title": "순정 워치 알림 센터 표시",
     "status": "PARTIAL",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
-    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
-    "limitation": "WatchLink-owned UserNotifications are separate from Apple’s native system notification mirroring. Show mirrored items inside WatchLink.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · NotificationListener → BLE · APNs 미구현"
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · apple/WatchLinkWatch/WatchLinkManager.swift · relay/apns_provider.py",
+    "requirements": "Watch notification consent · signed Watch target with Push entitlement · relay token enrollment · Apple APNs provider key",
+    "limitation": "Notification messages queued by the authenticated relay request a generic WatchLink alert with an opaque message ID. The Watch registers its own APNs token and fetches/decrypts the matching inbox after interaction. The system identity is WatchLink, never the Galaxy source app. APNs acceptance and OS delivery are unverified.",
+    "evidence": "2026-12-22 · APNs fake-provider tests · native generic build · signed-device and actual APNs display NOT_RUN · Watch APNs alert"
   },
   {
     "id": "N11",
     "title": "하루 종일 즉시 알림",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
-    "requirements": "Android notification-listener access · per-app opt-in · WatchLink BLE session",
-    "limitation": "APNs credentials, production relay and delivery measurements are not present. Use BLE while connected and mark remote delivery unavailable.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · 미구현 · APNs + BLE"
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/NotificationBridge.kt · android/app/src/main/java/dev/watchlink/app/RelayHttpClient.kt · apple/WatchLinkWatch/WatchLinkManager.swift · relay/apns_provider.py",
+    "requirements": "user-approved notification forwarding · public HTTPS relay · Apple APNs signing key · signed Watch app and Watch token",
+    "limitation": "Galaxy NotificationListener events can be durably relayed and request an APNs alert. Same-ID retries reuse cached E2EE bytes. BLE foreground delivery remains available. Apple background and alert delivery have no app-controlled latency guarantee. Credentials, hosted server, physical delivery, user-visible latency, duplicate rate and suspended/terminated behavior remain unverified.",
+    "evidence": "2026-12-22 · Android build/unit tests · 38 Python relay/APNs tests · actual APNs and locked Watch delivery NOT_RUN · BLE / HTTPS / APNs"
   },
   {
     "id": "C01",
@@ -344,11 +344,11 @@
   {
     "id": "H06",
     "title": "운동 종류·시간·경로",
-    "status": "IMPLEMENTED_UNVERIFIED",
-    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · ExerciseRoutePolicy.kt",
+    "status": "PARTIAL",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · ExerciseRoutePolicy.kt · HealthWriteOutcome.kt",
     "requirements": "HealthKit workout/route read access · Health Connect exercise-session and separate route-write permissions · user-initiated sync · authenticated BLE",
-    "limitation": "Route transfer is a separate opt-in on the Watch. Valid in-session locations are sorted and downsampled to 64 points. Route-less updates skip a session when WatchLink has recorded writing its route. External Health Connect route preservation and Samsung Health presentation need physical testing. Automatic sync omits location.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit route query → BLE → Health Connect ExerciseRoute"
+    "limitation": "Route transfer is a separate opt-in on the Watch. Valid in-session locations are sorted and downsampled to 64 points. Route-less updates with a WatchLink route are typed as deferred and do not receive an applied ACK, but the session metadata is still not safely updated while preserving its route. External route preservation and Samsung Health presentation need physical testing. Automatic sync omits location.",
+    "evidence": "2026-12-22 · M0 Android unit test verifies deferred outcome is not acknowledged · Series 7/Galaxy physical NOT_RUN · HealthKit route query → BLE → Health Connect ExerciseRoute"
   },
   {
     "id": "H07",
@@ -390,10 +390,10 @@
     "id": "H11",
     "title": "건강 증분·삭제·중복 방지",
     "status": "PARTIAL",
-    "scope": "apple/WatchLinkWatch/HealthSync.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthRecordMapping.kt",
+    "scope": "apple/WatchLinkWatch/HealthSync.swift · apple/WatchLinkShared/HealthRecordVersionPolicy.swift · android/app/src/main/java/dev/watchlink/app/HealthWriter.kt · HealthWriteOutcome.kt · HealthRecordMapping.kt",
     "requirements": "HealthKit and Health Connect permissions · provider available · authenticated BLE for transfer",
-    "limitation": "Per-type HealthKit anchors advance only after all Health Connect ACKs. After connection loss the in-memory batch is dropped while the anchor remains unchanged, so an automatic sync on reconnect re-queries it. Sleep samples remain individual stage records rather than a merged night.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
+    "limitation": "Per-type HealthKit anchors advance only after all Health Connect ACKs. Android uses typed applied/deleted/deferred/skipped/permission/malformed/failed outcomes. HealthKit sync metadata version is now stable across retries, with version 1 fallback when the source omits it. A route-preservation deferral cannot be mistaken for success. Sleep samples still become individual stage sessions rather than a merged night. Health Connect and Samsung Health need physical verification.",
+    "evidence": "2026-12-22 · M0 outcome and Swift version-policy tests pass · Series 7/Galaxy physical NOT_RUN · HealthKit → BLE → Health Connect"
   },
   {
     "id": "H12",
@@ -426,10 +426,10 @@
     "id": "D01",
     "title": "워치 배터리/충전 상태",
     "status": "IMPLEMENTED_UNVERIFIED",
-    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
+    "scope": "android/app/src/main/java/dev/watchlink/app/DailyControls.kt · DailyFeatures.kt · BatteryFreshnessPolicy.kt · WatchLinkVisualSystem.kt · apple/WatchLinkWatch/WatchLinkManager.swift",
     "requirements": "OS permission or app foreground state as specified · authenticated BLE for remote action",
-    "limitation": "코드 경로가 있습니다. 현재 자동 테스트는 실제 Galaxy·Series 7 전송이나 OEM 동작을 입증하지 않습니다. 권한과 기기에서 항목별 상태를 표시하고 실제 ACK가 있을 때만 완료로 취급합니다.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
+    "limitation": "배터리 샘플이 15분을 넘거나 미래 시각이면 링에서 숨기고 진단 화면에 오래된 정보로 표시합니다. 자동 테스트는 freshness 경계만 확인하며 실제 Galaxy·Series 7 상태 전송과 OEM 동작은 입증하지 않습니다.",
+    "evidence": "2026-12-22 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · Galaxy 로컬 API ↔ BLE"
   },
   {
     "id": "D02",
@@ -551,11 +551,11 @@
   {
     "id": "S02",
     "title": "워치페이스 추가/공유",
-    "status": "NOT_IMPLEMENTED",
-    "scope": "apple/WatchLinkWatch/WatchLinkWatchApp.swift · Android app settings",
-    "requirements": "official Apple setup and app-specific public API · account/entitlement where required",
-    "limitation": "No .watchface import flow exists. Apple controls face installation. Share an Apple Watch face through Apple’s official sharing flow.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Series 7/Galaxy physical NOT_RUN · watchOS 로컬 API / Apple 시스템"
+    "status": "PARTIAL",
+    "scope": "android/app/src/main/java/dev/watchlink/app/WatchFaceTransfer.kt · apple/WatchLinkWatch/WatchLinkManager.swift · CLKWatchFaceLibrary.addWatchFace(at:)",
+    "requirements": "user-selected .watchface file · paired V8 peer · encrypted BLE · watchOS 7+ import API · Apple confirmation",
+    "limitation": "Galaxy SAF selects a package up to 10 MB, hashes it, transfers ordered 3 KB chunks with per-message peer result, and the Watch verifies size/SHA-256 before presenting an explicit Apple import action. The Apple callback is reported separately. Watch face export/share, active-face readback/change, third-party package provenance validation, and physical Series 7 confirmation remain unavailable.",
+    "evidence": "2026-12-21 · Android/watchOS generic builds + transfer policy tests · physical Watch NOT_RUN · Galaxy SAF → encrypted BLE → user-approved ClockKit import"
   },
   {
     "id": "S03",
@@ -732,10 +732,10 @@
     "id": "R04",
     "title": "테스트/진단/개인정보 내보내기",
     "status": "PARTIAL",
-    "scope": "android/app/src/main/java/dev/watchlink/app/LocalDataEraser.kt · AppUpdateManager.kt · DiagnosticReport.kt",
+    "scope": "android/app/src/main/java/dev/watchlink/app/LocalDataEraser.kt · android/app/src/main/java/dev/watchlink/app/DurableMessageOutbox.kt · AppUpdateManager.kt · DiagnosticReport.kt",
     "requirements": "same signing identity for upgrades · user install approval · system permission revocation in Android settings",
-    "limitation": "In-app deletion clears WatchLink preferences, pairing trust, Android Keystore identity, notification IDs, call-account choice, face-preview files and widget cache. Android permissions remain OS-managed, and WatchLink data on Apple Watch or user-selected export destinations must be removed separately.",
-    "evidence": "2026-12-21 · ./scripts/test.sh · Galaxy/Series 7 physical NOT_RUN · local data clear / OS settings for permissions"
+    "limitation": "In-app deletion now clears Android durable outbox rows and its AES Keystore key as well as WatchLink preferences, pairing trust, IDs, appearance files and widget cache. Python relay pair revoke deletes relay credentials/queue. No live relay credential, Apple Watch remote cache or export-destination deletion is wired.",
+    "evidence": "2026-12-21 · Android compile/unit tests + relay tests · physical privacy review NOT_RUN · local data clear"
   },
   {
     "id": "R05",

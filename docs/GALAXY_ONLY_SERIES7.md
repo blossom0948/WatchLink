@@ -26,6 +26,8 @@
 
 GPS 모델이어도 가까운 Galaxy와 앱 간 BLE 연결을 하는 데 LTE가 필요하지 않습니다. Apple Watch 자체 인터넷 기능은 별도입니다. iPhone 없이 Wi-Fi를 쓰려면 Watch가 이전에 알고 있는 네트워크에 접속해야 합니다. [Apple Watch를 iPhone 없이 사용하기](https://support.apple.com/en-euro/guide/watch/apd0443fb403/27/watchos/27)
 
+V8에서 추가된 WatchLink 기능도 현재는 BLE 직접 경로만 사용합니다. Apple Watch가 Wi‑Fi에 붙어 있어도 WatchLink의 원거리 알림 전달이 생기지는 않습니다. APNs 및 relay 앱 client는 아직 없으므로, Wi‑Fi 네트워크가 Galaxy Bluetooth 연결을 대신하지 않습니다. Apple은 iPhone이 가까이 없을 때 Watch가 Wi‑Fi를 쓸 수 있다고 설명하지만, 원격 앱 알림에는 별도 APNs provider가 필요합니다. [Apple Watch 네트워크 연결](https://support.apple.com/en-euro/108300) · [watchOS APNs 알림](https://developer.apple.com/documentation/watchos-apps/enabling-and-receiving-notifications)
+
 ## 연결이 제공하는 범위
 
 - WatchLink 알림, 앱 자체 전화 제어, 건강 데이터, 캘린더·날씨·연락처, CameraX 셔터는 WatchLink 앱의 Galaxy 직접 BLE 세션을 사용합니다.

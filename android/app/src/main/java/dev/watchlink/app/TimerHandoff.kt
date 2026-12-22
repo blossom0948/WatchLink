@@ -1,14 +1,17 @@
 package dev.watchlink.app
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.AlarmClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 
 object TimerHandoffPolicy {
     const val MIN_SECONDS = 1
@@ -36,6 +39,9 @@ object TimerHandoffNotifier {
 
     fun post(context: Context, seconds: Int): String {
         if (!TimerHandoffPolicy.accepts(seconds)) return "타이머는 1초에서 24시간 사이로 설정해 주세요."
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            return "WatchLink 알림 권한이 없어 Galaxy Clock 요청을 표시할 수 없습니다. 설정에서 알림을 허용해 주세요."
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled())
             return "WatchLink 알림을 허용해야 Galaxy Clock 타이머 요청을 받을 수 있습니다."
 

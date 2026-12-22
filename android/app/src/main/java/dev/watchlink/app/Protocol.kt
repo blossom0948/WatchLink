@@ -15,9 +15,9 @@ object Protocol {
     const val MAX_MESSAGE_BYTES = 8192
     private val knownTypes = setOf(
         "hello", "secure", "ping", "ack", "result", "error",
-        "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "workout_live",
+        "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "notification_mark_read", "watch_face_import_begin", "watch_face_import_chunk", "watch_face_import_finish", "watch_face_import_cancel", "workout_live",
         "call_state", "call_command", "unpair", "health", "health_ack", "battery",
-        "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
+        "music_command", "find_phone", "find_watch", "settings_patch", "settings_result", "relay_config",
         "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command", "message_compose", "call_history_snapshot", "timer_request", "phone_battery"
     )
 

@@ -27,6 +27,18 @@ class ProtocolTest {
         assertArrayEquals(original, result)
     }
 
+    @Test fun fragmentsRespectMtu23And185PacketLimits() {
+        val original = ByteArray(8192) { (it % 239).toByte() }
+        for (packetLimit in listOf(20, 185)) {
+            val packets = Fragmenter(packetLimit).split(original)
+            assertTrue(packets.all { it.size <= packetLimit })
+            val reader = Reassembler()
+            var rebuilt: ByteArray? = null
+            packets.forEach { packet -> rebuilt = reader.accept(packet) ?: rebuilt }
+            assertArrayEquals(original, rebuilt)
+        }
+    }
+
     @Test fun duplicateAndConflictingFragments() {
         val packets = Fragmenter(20).split(ByteArray(30) { it.toByte() })
         val reader = Reassembler()
@@ -73,6 +85,35 @@ class ProtocolTest {
         assertFalse(Protocol.valid(JSONObject(base.toString()).put("type", "unknown_v1_message"), 1_700_000_000_000L))
     }
 
+    @Test fun optionalHelloCapabilitiesRemainV1Compatible() {
+        val now = System.currentTimeMillis()
+        val legacyHello = Protocol.message("hello", JSONObject()
+            .put("publicKey", "legacy-key-placeholder")
+            .put("nonce", "legacy-nonce-placeholder"))
+        val currentHello = Protocol.message("hello", JSONObject()
+            .put("publicKey", "v8-key-placeholder")
+            .put("nonce", "v8-nonce-placeholder")
+            .put("capabilities", org.json.JSONArray(listOf("durable_outbox_v1", "app_ack_v1"))))
+        assertTrue(Protocol.valid(legacyHello, now))
+        assertTrue(Protocol.valid(currentHello, now))
+        val markRead = Protocol.message("notification_mark_read", JSONObject().put("key", "n_opaque"))
+        assertTrue(Protocol.valid(markRead, now))
+        assertTrue(SendTicketStage.QUEUED.rank < SendTicketStage.TRANSPORT_DISPATCHED.rank)
+        assertTrue(SendTicketStage.TRANSPORT_DISPATCHED.rank < SendTicketStage.PEER_RECEIVED.rank)
+        assertTrue(SendTicketStage.PEER_RECEIVED.rank < SendTicketStage.REMOTE_RESULT.rank)
+    }
+
+    @Test fun relayConfigIsAValidShortLivedV1Message() {
+        val message = Protocol.message("relay_config", JSONObject()
+            .put("baseUrl", "https://relay.example.test")
+            .put("pairId", "pair-1")
+            .put("galaxyDeviceId", "galaxy")
+            .put("watchDeviceId", "watch")
+            .put("watchToken", "A".repeat(43))).put("ttlMs", 120_000)
+        assertTrue(Protocol.valid(message))
+        assertFalse(Protocol.valid(JSONObject(message.toString()).put("type", "untrusted_config")))
+    }
+
     @Test fun reassemblerBoundsUntrustedFragmentState() {
         val reader = Reassembler()
         fun firstFragment(id: Int, total: Int): ByteArray = java.nio.ByteBuffer.allocate(9)
@@ -82,6 +123,16 @@ class ProtocolTest {
         repeat(8) { assertNull(reader.accept(firstFragment(it, 2))) }
         try { reader.accept(firstFragment(99, 2)); fail("pending state must be bounded") }
         catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun reassemblerExpiresOldPartialMessages() {
+        var now = 1_000L
+        val reader = Reassembler { now }
+        fun firstFragment(id: Int): ByteArray = java.nio.ByteBuffer.allocate(9)
+            .putInt(id).putShort(0.toShort()).putShort(2.toShort()).put(1).array()
+        repeat(8) { assertNull(reader.accept(firstFragment(it))) }
+        now += 15_001
+        assertNull(reader.accept(firstFragment(99)))
     }
 
     @Test fun crossPlatformPairingVector() {

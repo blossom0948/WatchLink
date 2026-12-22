@@ -26,6 +26,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelUuid
+import android.annotation.SuppressLint
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,9 +35,14 @@ import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 data class LinkState(
     val status: String = "연결되지 않음",
+    val transportPhase: GattTransportPhase = GattTransportPhase.STOPPED,
     val advertising: Boolean = false,
     val paired: Boolean = false,
     val sas: String? = null,
@@ -67,6 +73,22 @@ data class LinkState(
     val hideNotificationContent: Boolean = false,
     val replyTemplates: List<String> = ReplyTemplatePolicy.defaults,
     val settingsStatus: String = "앱 설정 동기화 대기",
+    val outboxCount: Int = 0,
+    val outboxBytes: Long = 0,
+    val lastPeerAckAt: Long? = null,
+    val lastPeerAckLatencyMs: Long? = null,
+)
+
+enum class SendTicketStage(val rank: Int) {
+    QUEUED(0), TRANSPORT_DISPATCHED(1), PEER_RECEIVED(2), REMOTE_RESULT(3), REJECTED(4), EXPIRED(4),
+}
+
+data class SendTicket(
+    val messageId: String,
+    val peerIdentityHash: String?,
+    val stage: SendTicketStage,
+    val updatedAtMs: Long,
+    val detail: String? = null,
 )
 
 data class ActiveCallSnapshot(
@@ -86,6 +108,8 @@ data class CallEndpointSnapshot(
 
 object LinkRuntime {
     val state = MutableStateFlow(LinkState())
+    val galaxyInternet = MutableStateFlow(GalaxyInternetSnapshot(false, 0L, "설정에서 확인 필요"))
+    val relayStatus = MutableStateFlow("인터넷 relay 설정 전")
     val observedPackages = MutableStateFlow<Set<String>>(emptySet())
     val activeCalls = MutableStateFlow<List<ActiveCallSnapshot>>(emptyList())
     val callEndpoints = MutableStateFlow<List<CallEndpointSnapshot>>(emptyList())
@@ -95,11 +119,114 @@ object LinkRuntime {
     @Volatile var activePeerAddress: String? = null
     @Volatile var trustedPeerIdentity: String? = null
     @Volatile var service: BleLinkService? = null
-    fun send(type: String, payload: JSONObject = JSONObject(), ttlMs: Long? = null) {
+    @Volatile private var durableOutbox: DurableMessageOutbox? = null
+    private val ticketLock = Any()
+    private val tickets = LinkedHashMap<String, SendTicket>()
+    val deliveryEvents = MutableSharedFlow<SendTicket>(extraBufferCapacity = 64)
+
+    fun configure(context: Context) {
+        if (durableOutbox == null) synchronized(this) {
+            if (durableOutbox == null) durableOutbox = DurableMessageOutbox(context.applicationContext)
+        }
+        if (trustedPeerIdentity == null) trustedPeerIdentity = runCatching {
+            SecurePairing(context.applicationContext).trustedPeerIdentity
+        }.getOrNull()
+        relayStatus.value = if (RelayConfigStore(context.applicationContext).load() != null)
+            "relay 설정 저장됨 · 서버 확인 필요" else "인터넷 relay 설정 전"
+        refreshOutboxMetrics()
+        refreshGalaxyInternet(context)
+    }
+
+    fun refreshGalaxyInternet(context: Context, hotspotStatus: String? = null) {
+        val previous = galaxyInternet.value
+        galaxyInternet.value = GalaxyOnlyConnectivity.snapshot(context,
+            hotspotStatus ?: previous.hotspotRequestStatus)
+    }
+
+    fun reportHotspotRequest(context: Context, result: HotspotRequestResult, detail: String) {
+        galaxyInternet.value = GalaxyOnlyConnectivity.snapshot(context,
+            when (result) {
+                HotspotRequestResult.STARTED -> "핫스팟 시작 승인 · 워치 연결 별도 확인"
+                HotspotRequestResult.FAILED -> detail
+                HotspotRequestResult.NOT_AVAILABLE -> detail
+            })
+    }
+
+    internal fun outbox(): DurableMessageOutbox? = durableOutbox
+
+    fun refreshOutboxMetrics() {
+        val metrics = runCatching { durableOutbox?.metrics() }.getOrNull() ?: return
+        state.value = state.value.copy(outboxCount = metrics.first, outboxBytes = metrics.second)
+    }
+
+    fun clearPeer(peerIdentity: String?) {
+        if (!peerIdentity.isNullOrBlank()) durableOutbox?.clearPeer(peerIdentity)
+        refreshOutboxMetrics()
+    }
+
+    fun resetAfterLocalErase() {
+        synchronized(this) {
+            runCatching { durableOutbox?.clearAll() }
+            durableOutbox?.close()
+            durableOutbox = null
+            trustedPeerIdentity = null
+            synchronized(ticketLock) { tickets.clear() }
+            state.value = LinkState()
+        }
+    }
+
+    fun enqueue(message: JSONObject): Boolean {
+        val peer = trustedPeerIdentity ?: return false
+        val result = durableOutbox?.enqueue(message, peer) ?: return false
+        val messageId = message.optString("id")
+        reportDelivery(messageId, peer, if (result.accepted) SendTicketStage.QUEUED else SendTicketStage.REJECTED,
+            result.status.name)
+        refreshOutboxMetrics()
+        if (result.accepted) service?.flushOutbox()
+        return result.accepted
+    }
+
+    fun delivery(messageId: String): SendTicket? = synchronized(ticketLock) { tickets[messageId] }
+
+    fun peerSupports(capability: String): Boolean = service?.peerSupports(capability) == true
+
+    fun reportDelivery(messageId: String, peerIdentity: String?, stage: SendTicketStage, detail: String? = null) {
+        if (messageId.isBlank()) return
+        val peerHash = peerIdentity?.takeIf(String::isNotBlank)?.let {
+            java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray(Charsets.UTF_8))
+                .take(8).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        }
+        val ticket = synchronized(ticketLock) {
+            val previous = tickets[messageId]
+            if (previous != null && previous.stage.rank > stage.rank) return
+            SendTicket(messageId, peerHash, stage, System.currentTimeMillis(), detail).also {
+                tickets[messageId] = it
+                while (tickets.size > 256) tickets.remove(tickets.keys.first())
+            }
+        }
+        deliveryEvents.tryEmit(ticket)
+    }
+
+    fun sendTicket(type: String, payload: JSONObject = JSONObject(), ttlMs: Long? = null): SendTicket {
         val message = Protocol.message(type, payload)
         if (ttlMs != null) message.put("ttlMs", ttlMs)
-        service?.sendSecure(message)
+        return sendTicket(message)
     }
+
+    fun sendTicket(message: JSONObject): SendTicket {
+        val activeService = service
+        val accepted = LinkSendRoutingPolicy.dispatch(
+            serviceAvailable = activeService != null,
+            sendThroughService = { activeService?.sendSecure(message) == true },
+            enqueueDurably = { enqueue(message) },
+        )
+        return delivery(message.optString("id") ?: "") ?: SendTicket(message.optString("id"), null,
+            if (accepted) SendTicketStage.QUEUED else SendTicketStage.REJECTED, System.currentTimeMillis(),
+            if (accepted) null else "No trusted peer or durable outbox available")
+    }
+
+    fun send(type: String, payload: JSONObject = JSONObject(), ttlMs: Long? = null): Boolean =
+        LinkSendRoutingPolicy.wasAccepted(sendTicket(type, payload, ttlMs).stage)
 }
 
 class BleLinkService : Service(), TransportEngine {
@@ -108,6 +235,8 @@ class BleLinkService : Service(), TransportEngine {
         const val ACTION_STOP = "dev.watchlink.STOP"
         const val ACTION_CONFIRM = "dev.watchlink.CONFIRM"
         const val ACTION_UNPAIR = "dev.watchlink.UNPAIR"
+        const val ACTION_RELAY_SYNC = "dev.watchlink.RELAY_SYNC"
+        const val ACTION_RELAY_SETUP_WATCH = "dev.watchlink.RELAY_SETUP_WATCH"
     }
     private val serviceId = UUID.fromString(Protocol.SERVICE)
     private val phoneRxId = UUID.fromString(Protocol.PHONE_RX)
@@ -119,9 +248,18 @@ class BleLinkService : Service(), TransportEngine {
     @Volatile private var subscribed = false
     @Volatile private var mtu = 23
     private var sending = false
+    @Volatile private var transportOutboxMessageId: String? = null
+    @Volatile private var readinessProbeMessageId: String? = null
     private val queue = ArrayDeque<ByteArray>()
     private val reassembler = Reassembler()
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var flushingOutbox = false
+    private val outboxRetry = object : Runnable {
+        override fun run() {
+            flushOutbox()
+            mainHandler.postDelayed(this, 1_000)
+        }
+    }
     private lateinit var seenMessageIds: MessageIdLedger
     private lateinit var pairing: SecurePairing
     private lateinit var healthWriter: HealthWriter
@@ -130,6 +268,17 @@ class BleLinkService : Service(), TransportEngine {
     private var batteryReceiverRegistered = false
     private val advertisingRecoveryToken = AtomicLong()
     private val advertisingFailureCount = AtomicInteger()
+    private val relayConfigStore by lazy { RelayConfigStore(applicationContext) }
+    private val relayClient by lazy { RelayHttpClient(ciphertextCache = RelayCiphertextCache(applicationContext)) }
+    private val relayExecutor = Executors.newSingleThreadExecutor()
+    private val relayFlushRunning = AtomicBoolean(false)
+    private val relayPollRunning = AtomicBoolean(false)
+    private val relayPoll = object : Runnable {
+        override fun run() {
+            if (relayConfigStore.load() != null) pollRelayInboxAsync()
+            mainHandler.postDelayed(this, 30_000L)
+        }
+    }
 
     private val bluetoothStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -138,7 +287,8 @@ class BleLinkService : Service(), TransportEngine {
                 BluetoothAdapter.STATE_ON -> if (server == null) startBluetooth()
                 BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF -> {
                     stopBluetoothResources()
-                    update { it.copy(status = "Bluetooth를 켜주세요", advertising = false, paired = false, sas = null) }
+                    update { it.copy(status = "Bluetooth를 켜주세요", transportPhase = GattTransportPhase.RADIO_UNAVAILABLE,
+                        advertising = false, paired = false, sas = null) }
                 }
             }
         }
@@ -166,6 +316,7 @@ class BleLinkService : Service(), TransportEngine {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
         super.onCreate()
+        LinkRuntime.configure(applicationContext)
         LinkRuntime.service = this
         pairing = SecurePairing(this)
         LinkRuntime.trustedPeerIdentity = pairing.trustedPeerIdentity
@@ -176,6 +327,10 @@ class BleLinkService : Service(), TransportEngine {
         )
         healthWriter = HealthWriter(this)
         dailyControls = DailyControls(this)
+        mainHandler.removeCallbacks(outboxRetry)
+        mainHandler.postDelayed(outboxRetry, 1_000)
+        mainHandler.removeCallbacks(relayPoll)
+        mainHandler.postDelayed(relayPoll, 3_000)
         val savedHideContent = getSharedPreferences("watchlink_settings", MODE_PRIVATE)
             .getBoolean("hide_notification_content", false)
         val savedReplyTemplates = ReplyTemplatePolicy.decode(
@@ -216,14 +371,38 @@ class BleLinkService : Service(), TransportEngine {
                 runCatching {
                     pairing.confirm()
                     LinkRuntime.trustedPeerIdentity = pairing.trustedPeerIdentity
-                    update { it.copy(status = "앱 연결됨", paired = true, sas = null) }
-                    sendSecure(Protocol.message("ping"))
+                    beginReadinessProbe()
                     syncSettingsToWatch()
                     sendGalaxyBatterySnapshot()
                     NotificationBridge.active?.syncActive()
+                    flushOutbox()
                 }.onFailure { fail(it.message ?: "인증 확인 실패") }
             }
+            ACTION_RELAY_SYNC -> {
+                flushOutbox()
+                pollRelayInboxAsync()
+            }
+            ACTION_RELAY_SETUP_WATCH -> {
+                val config = relayConfigStore.load()
+                val watchToken = intent.getStringExtra("watch_token").orEmpty()
+                if (!isReady()) {
+                    LinkRuntime.relayStatus.value = "먼저 WatchLink BLE 페어링과 연결을 완료해 주세요"
+                } else if (config == null || !watchToken.matches(Regex("[A-Za-z0-9_-]{40,128}"))) {
+                    LinkRuntime.relayStatus.value = "Galaxy relay 설정을 저장하고 Watch용 token을 확인해 주세요"
+                } else {
+                    val message = Protocol.message("relay_config", JSONObject()
+                        .put("baseUrl", config.baseUrl)
+                        .put("pairId", config.pairId)
+                        .put("galaxyDeviceId", config.localDeviceId)
+                        .put("watchDeviceId", config.remoteDeviceId)
+                        .put("watchToken", watchToken)).put("ttlMs", 120_000)
+                    if (sendSecure(message)) {
+                        LinkRuntime.relayStatus.value = "Watch 설정을 앱 암호화 BLE 전송함에 저장했습니다 · Watch 수신 ACK 대기"
+                    }
+                }
+            }
             ACTION_UNPAIR -> {
+                LinkRuntime.clearPeer(pairing.trustedPeerIdentity)
                 pairing.resetTrust()
                 LinkRuntime.trustedPeerIdentity = null
                 getSharedPreferences("watchlink_settings", MODE_PRIVATE).edit()
@@ -252,10 +431,14 @@ class BleLinkService : Service(), TransportEngine {
         if (server != null) return
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
+            update { it.copy(transportPhase = GattTransportPhase.PERMISSION_REQUIRED) }
             fail("Bluetooth 권한 필요"); return
         }
         val bt = adapter ?: run { fail("Bluetooth 미지원"); return }
-        if (!bt.isEnabled) { fail("Bluetooth를 켜주세요"); return }
+        if (!bt.isEnabled) {
+            update { it.copy(transportPhase = GattTransportPhase.RADIO_UNAVAILABLE) }
+            fail("Bluetooth를 켜주세요"); return
+        }
         if (bt.bluetoothLeAdvertiser == null) { fail("BLE 광고 미지원"); return }
         val manager = getSystemService(BLUETOOTH_SERVICE) as BluetoothManager
         val gattServer = manager.openGattServer(this, callbacks) ?: run { fail("GATT 서버 생성 실패"); return }
@@ -281,8 +464,7 @@ class BleLinkService : Service(), TransportEngine {
 
     private fun startAdvertising() {
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
-            update { it.copy(advertising = false) }
-            fail("Bluetooth 주변 기기 권한 필요")
+            markPermissionRequired("Bluetooth 주변 기기 권한 필요")
             return
         }
         val advertiser = adapter?.bluetoothLeAdvertiser ?: run {
@@ -362,7 +544,8 @@ class BleLinkService : Service(), TransportEngine {
             if (device != null) {
                 update { it.copy(advertising = false) }
             } else {
-                update { it.copy(status = "워치 연결 대기", advertising = true, lastError = null) }
+                update { it.copy(status = "워치 연결 대기", transportPhase = GattTransportPhase.ADVERTISING,
+                    advertising = true, lastError = null) }
             }
         }
         override fun onStartFailure(errorCode: Int) {
@@ -379,7 +562,8 @@ class BleLinkService : Service(), TransportEngine {
             }
             val attempt = advertisingFailureCount.incrementAndGet()
             val delayMs = BleAdvertisingRecoveryPolicy.retryDelayMs(attempt)
-            update { it.copy(advertising = false, status = "BLE 광고 실패 · 재시도 대기", lastError = "광고 실패 코드 $errorCode") }
+            update { it.copy(advertising = false, transportPhase = GattTransportPhase.RETRY_WAIT,
+                status = "BLE 광고 실패 · 재시도 대기", lastError = "광고 실패 코드 $errorCode") }
             scheduleAdvertisingRestart(delayMs)
         }
     }
@@ -387,17 +571,21 @@ class BleLinkService : Service(), TransportEngine {
     private val callbacks = object : BluetoothGattServerCallback() {
         override fun onServiceAdded(status: Int, service: android.bluetooth.BluetoothGattService) {
             if (service.uuid != serviceId || server == null) return
-            if (status == BluetoothGatt.GATT_SUCCESS) startAdvertising()
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                update { it.copy(transportPhase = GattTransportPhase.SERVICES_DISCOVERED) }
+                startAdvertising()
+            }
             else {
                 stopBluetoothResources()
                 fail("GATT 서비스 등록 실패: $status")
             }
         }
 
+        @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(remote: BluetoothDevice, status: Int, newState: Int) {
             if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 if (device != null && device != remote) {
-                    server?.cancelConnection(remote)
+                    if (hasBluetoothConnectPermission()) runCatching { server?.cancelConnection(remote) }
                     return
                 }
                 device = remote
@@ -408,6 +596,7 @@ class BleLinkService : Service(), TransportEngine {
                 mtu = 23
                 update { it.copy(
                     status = "Bluetooth 연결됨 · 앱 인증 대기",
+                    transportPhase = GattTransportPhase.RADIO_CONNECTED,
                     advertising = false,
                     paired = false,
                     sas = null,
@@ -424,9 +613,11 @@ class BleLinkService : Service(), TransportEngine {
                     watchDeviceInfoUpdatedAt = null,
                 ) }
             } else if (remote == device) {
-                device = null; subscribed = false; synchronized(queue) { queue.clear(); sending = false }
+                device = null; subscribed = false; transportOutboxMessageId = null
+                synchronized(queue) { queue.clear(); sending = false }
                 LinkRuntime.activePeerAddress = null
-                update { it.copy(status = "워치 재연결 대기", advertising = false, paired = false, sas = null) }
+                update { it.copy(status = "워치 재연결 대기", transportPhase = GattTransportPhase.RETRY_WAIT,
+                    advertising = false, paired = false, sas = null) }
                 scheduleAdvertisingRestart()
             }
         }
@@ -435,9 +626,11 @@ class BleLinkService : Service(), TransportEngine {
             if (remote == device) mtu = newMtu
         }
 
+        @SuppressLint("MissingPermission")
         override fun onDescriptorWriteRequest(remote: BluetoothDevice, requestId: Int,
             descriptor: BluetoothGattDescriptor, preparedWrite: Boolean, responseNeeded: Boolean,
             offset: Int, value: ByteArray) {
+            if (!hasBluetoothConnectPermission()) { markPermissionRequired("Bluetooth 연결 권한이 취소되었습니다"); return }
             val ok = remote == device && descriptor.uuid == UUID.fromString("00002902-0000-1000-8000-00805f9b34fb") &&
                 !preparedWrite && offset == 0 && (value.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) ||
                 value.contentEquals(BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE))
@@ -445,12 +638,19 @@ class BleLinkService : Service(), TransportEngine {
                 if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
             if (!ok) return
             subscribed = value.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)
-            if (subscribed) sendPlain(pairing.hello())
+            if (subscribed) {
+                update { it.copy(transportPhase = GattTransportPhase.SAS_PENDING) }
+                sendPlain(pairing.hello())
+            } else {
+                update { it.copy(transportPhase = GattTransportPhase.RADIO_CONNECTED) }
+            }
         }
 
+        @SuppressLint("MissingPermission")
         override fun onCharacteristicWriteRequest(remote: BluetoothDevice, requestId: Int,
             characteristic: BluetoothGattCharacteristic, preparedWrite: Boolean,
             responseNeeded: Boolean, offset: Int, value: ByteArray) {
+            if (!hasBluetoothConnectPermission()) { markPermissionRequired("Bluetooth 연결 권한이 취소되었습니다"); return }
             val ok = remote == device && characteristic.uuid == phoneRxId && !preparedWrite && offset == 0
             if (responseNeeded) server?.sendResponse(remote, requestId,
                 if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE, 0, null)
@@ -459,11 +659,30 @@ class BleLinkService : Service(), TransportEngine {
         }
 
         override fun onNotificationSent(remote: BluetoothDevice, status: Int) {
+            var drained = false
             synchronized(queue) {
                 sending = false
                 if (status != BluetoothGatt.GATT_SUCCESS) queue.clear()
                 else pump()
+                drained = queue.isEmpty() && !sending
             }
+            if (drained && status == BluetoothGatt.GATT_SUCCESS && !pairing.peerSupports("app_ack_v1")) {
+                val id = transportOutboxMessageId
+                if (!id.isNullOrBlank()) {
+                    LinkRuntime.reportDelivery(id, pairing.trustedPeerIdentity, SendTicketStage.TRANSPORT_DISPATCHED,
+                        "BLE indication sequence completed; legacy peer has no app receipt")
+                    LinkRuntime.outbox()?.acknowledge(pairing.trustedPeerIdentity.orEmpty(), id)
+                    transportOutboxMessageId = null
+                    LinkRuntime.refreshOutboxMetrics()
+                }
+            } else if (status != BluetoothGatt.GATT_SUCCESS) {
+                transportOutboxMessageId = null
+            }
+            if (drained && status == BluetoothGatt.GATT_SUCCESS && pairing.peerSupports("app_ack_v1")) {
+                transportOutboxMessageId?.let { LinkRuntime.reportDelivery(it, pairing.trustedPeerIdentity,
+                    SendTicketStage.TRANSPORT_DISPATCHED, "BLE indication sequence completed") }
+            }
+            if (drained) mainHandler.post { flushOutbox() }
         }
     }
 
@@ -472,23 +691,48 @@ class BleLinkService : Service(), TransportEngine {
         if (message.optString("type") == "hello") {
             val sas = pairing.receiveHello(message)
             LinkRuntime.trustedPeerIdentity = if (pairing.ready) pairing.trustedPeerIdentity else null
-            update { it.copy(status = if (pairing.ready) "앱 연결됨" else "인증 코드 확인 필요",
+            update { it.copy(status = if (pairing.ready) "암호화 연결 확인 중" else "인증 코드 확인 필요",
+                transportPhase = if (pairing.ready) GattTransportPhase.AUTHENTICATED else GattTransportPhase.SAS_PENDING,
                 paired = pairing.ready, sas = sas, lastSeen = System.currentTimeMillis()) }
             if (pairing.ready) {
-                sendSecure(Protocol.message("ping"))
+                beginReadinessProbe()
                 syncSettingsToWatch()
                 sendGalaxyBatterySnapshot()
                 NotificationBridge.active?.syncActive()
+                flushOutbox()
             }
             return
         }
         if (message.optString("type") != "secure" || !pairing.ready) return
-        val plain = pairing.decrypt(message)
+        handlePlain(pairing.decrypt(message))
+    }
+
+    /** Relay envelopes use the stable pair key and enter the same native command handler as BLE. */
+    internal fun handleRelayPlain(plain: JSONObject) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            handlePlain(plain)
+            return
+        }
+        val completed = CountDownLatch(1)
+        mainHandler.post { try { handlePlain(plain) } finally { completed.countDown() } }
+        completed.await(8, TimeUnit.SECONDS)
+    }
+
+    private fun handlePlain(plain: JSONObject) {
+        if (!Protocol.valid(plain)) return
         val id = plain.optString("id")
         val expiration = MessageIdLedger.expiration(plain) ?: return
         when (seenMessageIds.claim(id, expiration)) {
-            MessageClaim.ACCEPTED -> Unit
-            MessageClaim.DUPLICATE, MessageClaim.EXPIRED -> return
+            MessageClaim.ACCEPTED -> {
+                if (pairing.peerSupports("app_ack_v1") && plain.optString("type") != "ack") sendSecure(Protocol.message("ack", JSONObject()
+                    .put("for", id).put("status", "received")))
+            }
+            MessageClaim.DUPLICATE -> {
+                if (pairing.peerSupports("app_ack_v1") && plain.optString("type") != "ack") sendSecure(Protocol.message("ack", JSONObject()
+                    .put("for", id).put("status", "duplicate")))
+                return
+            }
+            MessageClaim.EXPIRED -> return
             MessageClaim.FULL -> {
                 fail("중복 방지 저장 공간이 가득 찼습니다. 앱을 다시 열어 정리해 주세요")
                 return
@@ -498,9 +742,35 @@ class BleLinkService : Service(), TransportEngine {
                 return
             }
         }
-        update { it.copy(lastSeen = System.currentTimeMillis(), status = "앱 연결됨") }
+        update { it.copy(lastSeen = System.currentTimeMillis(),
+            status = if (it.transportPhase == GattTransportPhase.READY) "앱 연결됨" else "암호화 연결 확인 중") }
         val p = plain.optJSONObject("payload") ?: JSONObject()
         when (plain.optString("type")) {
+            "ack" -> {
+                val ackStatus = p.optString("status").takeIf { p.has("status") }
+                val appAckV1 = pairing.peerSupports("app_ack_v1")
+                if (!AppReceiptPolicy.isValid(ackStatus, appAckV1)) return
+                val result = LinkRuntime.outbox()?.acknowledge(
+                    pairing.trustedPeerIdentity.orEmpty(), p.optString("for"),
+                )
+                if (result?.removed == true) {
+                    relayConfigStore.load()?.let { relayClient.removeCached(it, p.optString("for")) }
+                    LinkRuntime.reportDelivery(p.optString("for"), pairing.trustedPeerIdentity,
+                        SendTicketStage.PEER_RECEIVED, p.optString("status", "received"))
+                    if (TransportReadinessPolicy.shouldMarkReady(
+                            pendingProbeID = readinessProbeMessageId,
+                            acknowledgedID = p.optString("for"),
+                            outboxItemRemoved = result.removed,
+                            status = ackStatus,
+                            appAckV1 = appAckV1,
+                        )) {
+                        readinessProbeMessageId = null
+                        update { it.copy(status = "앱 연결됨", transportPhase = GattTransportPhase.READY, paired = true) }
+                    }
+                    update { it.copy(lastPeerAckAt = System.currentTimeMillis(), lastPeerAckLatencyMs = result.latencyMs) }
+                    LinkRuntime.refreshOutboxMetrics()
+                }
+            }
             "battery" -> {
                 val level = p.optInt("level", -1).takeIf { it in 0..100 }
                 val charging = if (p.has("charging")) p.optBoolean("charging") else null
@@ -527,7 +797,12 @@ class BleLinkService : Service(), TransportEngine {
                     watchDeviceInfoUpdatedAt = System.currentTimeMillis(),
                 ) }
             }
-            "result" -> update { it.copy(lastResult = p.optString("status", "기기 응답 수신됨")) }
+            "result" -> {
+                val status = p.optString("status", "기기 응답 수신됨")
+                LinkRuntime.reportDelivery(p.optString("for"), pairing.trustedPeerIdentity,
+                    SendTicketStage.REMOTE_RESULT, status)
+                update { it.copy(lastResult = status) }
+            }
             "reply" -> {
                 val result = NotificationBridge.active?.reply(p.optString("key"), p.optString("text")) ?: "알림 접근 권한 없음"
                 sendSecure(Protocol.message("result", JSONObject().put("for", id).put("status", result)))
@@ -548,12 +823,19 @@ class BleLinkService : Service(), TransportEngine {
                 val result = NotificationBridge.active?.dismiss(p.optString("key")) ?: "알림 접근 권한 없음"
                 sendSecure(Protocol.message("result", JSONObject().put("for", id).put("status", result)))
             }
+            "notification_mark_read" -> {
+                val result = if (!pairing.peerSupports("notification_mark_read_v1")) "워치 앱 버전이 읽음 요청을 지원하지 않습니다"
+                else NotificationBridge.active?.markRead(p.optString("key")) ?: "알림 접근 권한 없음"
+                sendSecure(Protocol.message("result", JSONObject().put("for", id).put("status", result)))
+            }
             "call_command" -> {
                 val action = p.optString("action")
                 val result = if (action == "dial") {
                     DialRequestNotifier.post(this, p.optString("number"))
                 } else if (action == "audio_route") {
-                    CallBridge.active?.setAudioEndpoint(p.optString("endpointId")) ?: "전화 제어 권한 없음"
+                    if (Build.VERSION.SDK_INT >= 34)
+                        CallBridge.active?.setAudioEndpoint(p.optString("endpointId")) ?: "전화 제어 권한 없음"
+                    else "통화 오디오 경로 변경에는 Android 14 이상이 필요합니다"
                 } else {
                     CallBridge.active?.execute(p.optString("callId"), action) ?: "전화 제어 권한 없음"
                 }
@@ -611,20 +893,19 @@ class BleLinkService : Service(), TransportEngine {
                         .put("for", id).put("revision", p.optLong("revision")).put("status", "unsupported")))
                 }
             }
-            "settings_result" -> update { it.copy(settingsStatus = if (p.optString("status") == "applied") "Galaxy 설정을 워치에 적용했습니다" else "워치 설정 결과: ${p.optString("status", "미확인")}") }
-            "health" -> healthWriter.apply(p) { result -> mainHandler.post {
-                    val success = result.startsWith("Health Connect에") || result.startsWith("Health Connect에서")
-                    val status = when {
-                        !success -> "failed"
-                        p.optString("operation") == "delete" -> "deleted"
-                        else -> "applied"
-                    }
+            "settings_result" -> {
+                val status = p.optString("status", "미확인")
+                LinkRuntime.reportDelivery(p.optString("for"), pairing.trustedPeerIdentity,
+                    SendTicketStage.REMOTE_RESULT, "settings:$status")
+                update { it.copy(settingsStatus = if (status == "applied") "Galaxy 설정을 워치에 적용했습니다" else "워치 설정 결과: $status") }
+            }
+            "health" -> healthWriter.apply(p) { outcome -> mainHandler.post {
                     sendSecure(Protocol.message("health_ack", JSONObject()
                         .put("for", id)
                         .put("sourceId", p.optString("sourceId"))
                         .put("kind", p.optString("kind"))
-                        .put("status", status)
-                        .put("detail", result)))
+                        .put("status", outcome.wireStatus)
+                        .put("detail", outcome.detail)))
                 }
             }
             "workout_live" -> {
@@ -693,18 +974,123 @@ class BleLinkService : Service(), TransportEngine {
                 }
             }
             "unpair" -> {
+                LinkRuntime.clearPeer(pairing.trustedPeerIdentity)
                 pairing.resetTrust()
                 LinkRuntime.trustedPeerIdentity = null
                 update { it.copy(status = "WatchLink 연결 해제", paired = false, sas = null) }
             }
-            "ping" -> sendSecure(Protocol.message("ack", JSONObject().put("for", id)))
+            "ping" -> if (!pairing.peerSupports("app_ack_v1"))
+                sendSecure(Protocol.message("ack", JSONObject().put("for", id)))
         }
     }
 
     fun sendSecure(message: JSONObject): Boolean {
-        if (!pairing.ready || !subscribed || device == null) return false
-        return runCatching { sendPlain(pairing.encrypt(message)); true }
-            .onFailure { fail("전송 실패: ${it.javaClass.simpleName}") }.getOrDefault(false)
+        val peer = pairing.trustedPeerIdentity ?: return false
+        val result = LinkRuntime.outbox()?.enqueue(message, peer) ?: return false
+        LinkRuntime.reportDelivery(message.optString("id"), peer,
+            if (result.accepted) SendTicketStage.QUEUED else SendTicketStage.REJECTED, result.status.name)
+        LinkRuntime.refreshOutboxMetrics()
+        if (!result.accepted) {
+            fail(when (result.status) {
+                OutboxEnqueueStatus.FULL -> "보안 전송함이 가득 차 메시지를 보관하지 못했습니다"
+                OutboxEnqueueStatus.STORAGE_ERROR -> "보안 전송함 저장 실패"
+                else -> "메시지를 전송함에 보관하지 못했습니다"
+            })
+            return false
+        }
+        flushOutbox()
+        return true
+    }
+
+    fun peerSupports(capability: String): Boolean = pairing.peerSupports(capability)
+
+    private fun beginReadinessProbe() {
+        if (!pairing.ready) return
+        val probe = Protocol.message("ping")
+        readinessProbeMessageId = probe.optString("id")
+        update { it.copy(status = "암호화 연결 확인 중", transportPhase = GattTransportPhase.AUTHENTICATED,
+            paired = true, sas = null) }
+        if (!sendSecure(probe)) readinessProbeMessageId = null
+    }
+
+    fun flushOutbox() {
+        if (flushingOutbox) return
+        if (!isReady()) {
+            flushRelayOutboxAsync()
+            return
+        }
+        synchronized(queue) { if (queue.isNotEmpty() || sending) return }
+        val peer = pairing.trustedPeerIdentity ?: return
+        val item = LinkRuntime.outbox()?.due(peer, limit = 1)?.firstOrNull() ?: return
+        synchronized(this) {
+            if (flushingOutbox) return
+            flushingOutbox = true
+        }
+        try {
+            transportOutboxMessageId = item.id
+            if (sendPlain(pairing.encrypt(item.message))) {
+                LinkRuntime.outbox()?.markAttempt(item)
+                // Queue admission is not a BLE indication or an app receipt. The final GATT callback advances it.
+            } else {
+                transportOutboxMessageId = null
+                fail("BLE 대기열에 메시지를 넣지 못했습니다. 다시 시도합니다")
+            }
+        } catch (error: Throwable) {
+            fail("암호화 전송 보류: ${error.javaClass.simpleName}")
+        } finally {
+            flushingOutbox = false
+            LinkRuntime.refreshOutboxMetrics()
+        }
+    }
+
+    private fun flushRelayOutboxAsync() {
+        if (!relayFlushRunning.compareAndSet(false, true)) return
+        relayExecutor.execute {
+            try {
+                val config = relayConfigStore.load() ?: return@execute
+                val peer = pairing.trustedPeerIdentity ?: return@execute
+                val item = LinkRuntime.outbox()?.due(peer, limit = 1)?.firstOrNull() ?: return@execute
+                val result = relayClient.enqueue(config, item.message, pairing)
+                if (result.optBoolean("persisted")) {
+                    LinkRuntime.relayStatus.value = "relay에 암호화 메시지 보관됨 · 워치 확인 대기"
+                    LinkRuntime.outbox()?.markAttempt(item)
+                    LinkRuntime.reportDelivery(item.id, peer, SendTicketStage.TRANSPORT_DISPATCHED,
+                        "relay durable persistence accepted; recipient receipt pending")
+                }
+            } catch (error: Exception) {
+                LinkRuntime.relayStatus.value = "relay 전송 보류 · ${error.javaClass.simpleName}"
+                LinkRuntime.state.value = LinkRuntime.state.value.copy(
+                    lastError = "Relay 전송 보류 · ${error.javaClass.simpleName}")
+            } finally {
+                relayFlushRunning.set(false)
+                LinkRuntime.refreshOutboxMetrics()
+            }
+        }
+    }
+
+    private fun pollRelayInboxAsync() {
+        if (!relayPollRunning.compareAndSet(false, true)) return
+        relayExecutor.execute {
+            try {
+                val config = relayConfigStore.load() ?: return@execute
+                val items = relayClient.inbox(config, limit = 50)
+                LinkRuntime.relayStatus.value = "relay inbox 확인됨 · ${items.size}개"
+                items.forEach { item ->
+                    if (item.senderDeviceId != config.remoteDeviceId) return@forEach
+                    val plain = pairing.decryptRelay(item.ciphertext, config.pairId,
+                        item.senderDeviceId, config.localDeviceId, item.logicalMessageId,
+                        item.createdAtMs, item.expiresAtMs)
+                    handleRelayPlain(plain)
+                    relayClient.acknowledge(config, item, applied = true)
+                }
+            } catch (error: Exception) {
+                LinkRuntime.relayStatus.value = "relay inbox 보류 · ${error.javaClass.simpleName}"
+                LinkRuntime.state.value = LinkRuntime.state.value.copy(
+                    lastError = "Relay inbox 확인 보류 · ${error.javaClass.simpleName}")
+            } finally {
+                relayPollRunning.set(false)
+            }
+        }
     }
 
     private fun nextSettingsRevision(prefs: android.content.SharedPreferences): Long {
@@ -713,19 +1099,32 @@ class BleLinkService : Service(), TransportEngine {
         return revision
     }
 
-    private fun sendPlain(message: JSONObject) {
+    private fun sendPlain(message: JSONObject): Boolean {
         val packetSize = minOf(185, mtu - 3).coerceAtLeast(20)
-        val packets = Fragmenter(packetSize).split(Protocol.encode(message))
+        val packets = runCatching { Fragmenter(packetSize).split(Protocol.encode(message)) }.getOrElse {
+            fail("메시지 분할 실패: ${it.javaClass.simpleName}")
+            return false
+        }
         synchronized(queue) {
-            if (queue.size + packets.size > 512) { fail("전송 대기열 가득 참"); return }
+            if (!GattQueueAdmissionPolicy.canAccept(queue.size, packets.size)) {
+                fail("전송 대기열 가득 참")
+                return false
+            }
             packets.forEach(queue::addLast)
             pump()
+            return true
         }
     }
 
     @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
     private fun pump() {
         if (sending || queue.isEmpty()) return
+        if (!hasBluetoothConnectPermission()) {
+            sending = false
+            markPermissionRequired("Bluetooth 연결 권한이 취소되었습니다")
+            return
+        }
         val remote = device ?: return
         val characteristic = watchRx ?: return
         val packet = queue.removeFirst()
@@ -741,16 +1140,27 @@ class BleLinkService : Service(), TransportEngine {
     }
 
     private fun update(change: (LinkState) -> LinkState) { LinkRuntime.state.value = change(LinkRuntime.state.value) }
+    private fun markPermissionRequired(reason: String) {
+        update { it.copy(status = reason, lastError = reason, transportPhase = GattTransportPhase.PERMISSION_REQUIRED,
+            advertising = false, paired = false, sas = null) }
+        stopBluetoothResources()
+    }
+    private fun hasBluetoothConnectPermission(): Boolean = Build.VERSION.SDK_INT < 31 ||
+        checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
     private fun fail(reason: String) { update { it.copy(lastError = reason, status = reason) } }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(outboxRetry)
+        mainHandler.removeCallbacks(relayPoll)
         if (bluetoothReceiverRegistered) runCatching { unregisterReceiver(bluetoothStateReceiver) }
         bluetoothReceiverRegistered = false
         if (batteryReceiverRegistered) runCatching { unregisterReceiver(batteryReceiver) }
         batteryReceiverRegistered = false
         stopBluetoothResources()
+        relayExecutor.shutdown()
         LinkRuntime.service = null
         update { LinkState(status = "연결되지 않음") }
+        LinkRuntime.refreshOutboxMetrics()
         super.onDestroy()
     }
 }

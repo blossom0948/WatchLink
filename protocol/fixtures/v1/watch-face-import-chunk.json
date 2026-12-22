@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "21111111-2222-4333-8444-555555555556",
+  "type": "watch_face_import_chunk",
+  "timestamp": 1700000000000,
+  "ttlMs": 60000,
+  "payload": {
+    "transferId": "31111111-2222-4333-8444-555555555555",
+    "index": 0,
+    "dataBase64": "AQIDBA=="
+  }
+}

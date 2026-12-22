@@ -40,11 +40,17 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 
 `payload`에는 Base64 nonce와 ciphertext가 있습니다. GCM tag는 ciphertext의 마지막 16 byte입니다. AAD는 UTF-8 `WatchLink-v1`입니다. 메시지 ID 중복 여부와 timestamp 수명을 복호화 후 검사합니다.
 
-수신 중복 ID ledger는 Android SharedPreferences와 watchOS UserDefaults에 저장합니다. 본문은 보관하지 않고 최대 16,384개 ID와 만료 시각만 둡니다. BLE 재전송은 프로세스 재시작 뒤에도 TTL 안에서 거부합니다. BLE와 relay 사이의 production delivery coordinator는 아직 앱에 통합하지 않았습니다. Python harness의 cross-path 상태를 production 기능으로 부르지 않습니다.
+수신 중복 ID ledger는 Android SharedPreferences와 watchOS UserDefaults에 저장합니다. 본문은 보관하지 않고 최대 16,384개 ID와 만료 시각만 둡니다. BLE 재전송은 프로세스 재시작 뒤에도 TTL 안에서 거부합니다. V8 outbound envelopes는 Android SQLite/Keystore와 watchOS Keychain/file-protection으로 at-rest encryption 후 저장하고 per-peer row/byte limit과 TTL을 적용합니다. 앱 프로세스 재시작 뒤 BLE가 다시 준비되면 priority order로 재전송합니다.
+
+`app_ack_v1`을 광고한 암호화 peer의 `ack`는 status가 `received` 또는 `duplicate`이고 해당 peer의 pending outbox item이 있으며 실제 전송 시도 기록이 있고 원본 envelope TTL이 끝나지 않은 경우에만 outbox를 제거합니다. capability가 없는 구형 peer는 기존 `for`만 있는 ACK를 보낼 수 있습니다. 양쪽 경로 모두 unknown status/ID, 아직 전송을 시도하지 않은 항목, 만료된 항목의 ACK는 delivery ticket을 전진시키지 않습니다. BLE indication callback, peer app receipt, 실제 작업 결과는 별도 단계입니다. 최초 암호화 `ping`은 앱 ACK capability가 있는 경우 제한된 status를, 레거시에서는 status 없는 기존 ACK를 matching message ID로 확인한 뒤 `READY`로 표시합니다.
+
+V1 `hello.payload.capabilities`는 선택 필드입니다. 이전 피어가 이를 보내지 않으면 기존 BLE/ATT 경로만 사용합니다. V8 피어는 `durable_outbox_v1`, `app_ack_v1`, `notification_mark_read_v1`, `watch_face_import_v1`을 광고합니다. `app_ack_v1` 수신은 peer 앱이 message ID를 durable replay ledger에 기록했음을 의미하며, 동작이 실제 적용됐다는 의미가 아닙니다. 실제 reply/dismiss/settings/health result는 typed response로 확인합니다. V10에서 두 앱의 relay client와 BLE unavailable fallback을 연결했으나 relay 자동 enrollment, hosted HTTPS endpoint 및 실제 cross-path radio 검증은 남아 있습니다.
+
+로컬 durable relay HTTP API의 `POST /v1/register`는 인증된 pair device의 APNs token, signed topic 및 sandbox/production environment를 등록하거나 교체합니다. `POST /v1/envelopes`는 opaque payload를 먼저 durable queue에 기록하고 `notification_mode=alert|background`를 선택적으로 받습니다. alert는 generic WatchLink 문구와 opaque message ID만 사용합니다. APNs token은 server key로 AES-GCM 봉인합니다. Android/Watch native client가 inbox fetch/decrypt/ACK를 수행하지만 public endpoint와 actual APNs delivery는 검증하지 않았습니다.
 
 ## 주요 메시지 유형
 
-- `notification`, `notification_remove`, `notification_snapshot_begin`, `notification_snapshot_end`, `notification_refresh`, `reply`, `snooze`, `notification_dismiss`, `workout_live`
+- `notification`, `notification_remove`, `notification_snapshot_begin`, `notification_snapshot_end`, `notification_refresh`, `reply`, `snooze`, `notification_dismiss`, `notification_mark_read`, `watch_face_import_begin`, `watch_face_import_chunk`, `watch_face_import_finish`, `watch_face_import_cancel`, `workout_live`
 - `call_state`, `call_command`
 - `health`, `health_ack`, `battery`
 - `music_command`, `find_phone`, `find_watch`
@@ -54,11 +60,12 @@ UTF-8 JSON envelope에는 `version`, UUID `id`, `type`, Unix epoch millisecond `
 - `call_history_snapshot` with up to 10 user-selected recent call records. Galaxy reads them only after `READ_CALL_LOG` consent, and transmits only after the user taps Share. WatchLink never initiates a call from this snapshot.
 - `timer_request` with a duration in seconds. Galaxy posts a local notification; tapping it invokes Android `ACTION_SET_TIMER`. The Galaxy-side timer starts only after the user taps the notification.
 - `phone_battery` carries the Galaxy battery percentage, charging/full state and observation time over the authenticated BLE session. WatchLink can show this snapshot and schedule low/full battery alerts when its notification permission is enabled.
+- `relay_config`는 Galaxy에서 사용자가 명시적으로 보낸 relay URL, pair/device IDs 및 Watch 전용 bearer token을 담습니다. SAS로 승인된 encrypted BLE envelope와 2분 TTL을 사용하고 Watch는 설정을 검증한 뒤 token을 Keychain에 저장합니다. relay endpoint로 token을 전달하는 데 사용하지 않습니다.
 - `ping`, `ack`, `result`
 
 `health.payload.operation`은 `upsert` 또는 `delete`입니다. `kind`는 `steps`, `heartRate`, `distance`, `cyclingDistance`, `activeCalories`, `restingHeartRate`, `vo2Max`, `oxygenSaturation`, `sleepSession`, `workout` 중 하나이며 `sourceId`는 HealthKit 원본 UUID입니다. 수치, 시간 구간, 시간대 offset, source/device 정보는 각 레코드에 포함됩니다. `syncWindowDays`는 7 또는 30이며 수동 동기화에서 선택한 최대 기록 기간을 식별합니다. 산소포화도는 HealthKit의 0.0–1.0 percent 단위를 Health Connect 0–100 단위로 바꿔 보냅니다. 수면은 현재 HealthKit category sample 한 건당 stage 하나를 포함하는 레코드로 전송합니다. 사용자가 워치의 수동 동기화 화면에서 운동 경로를 켠 경우 `workout` payload에 `routePoints` 배열을 포함할 수 있습니다. 배열 원소는 `[epochMilliseconds, latitude, longitude, altitudeMetersOrNull]`이고 시간 순으로 정렬한 최대 64개 좌표입니다. 자동 건강 동기화는 위치 좌표를 보내지 않습니다.
 
-Galaxy는 Health Connect insert/delete 완료 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 성공 ACK를 받을 때만 저장합니다. 7일과 30일 동기화는 별도 anchor를 사용합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 수동 동기화에서 7일이 기본이고 사용자가 최대 30일까지 고를 수 있습니다.
+Galaxy는 Health Connect insert/delete 결과 뒤 `health_ack`를 보냅니다. `payload.for`가 원래 `health` envelope ID이고 `status`는 `applied`, `deleted`, `deferred`, `skipped`, `permission_denied`, `malformed`, `failed` 중 하나입니다. 워치의 HealthKit anchor는 각 유형의 모든 메시지가 `applied` 또는 `deleted`를 받을 때만 저장합니다. 7일과 30일 동기화는 별도 anchor를 사용합니다. ACK 실패 또는 연결 끊김 뒤에는 사용자가 다시 동기화해 재조회합니다. 수동 동기화에서 7일이 기본이고 사용자가 최대 30일까지 고를 수 있습니다.
 
 `settings_patch`는 보낸 쪽 `origin`, 증가하는 `revision`과 `values` object를 보냅니다. 수신 측은 발신 기기별 마지막 revision보다 오래된 변경을 거부하고 `settings_result`로 결과를 회신합니다. 워치에 오프라인 변경이 대기 중이면 워치 로컬 값이 먼저 Galaxy로 전달됩니다. 지원 항목은 알림 본문 숨김과 빠른 답장 문구입니다. 이 메시지는 Apple Watch 시스템 설정을 변경하지 않습니다.
 

@@ -21,11 +21,12 @@ HealthKit 요청은 다음 유형별 권한을 사용합니다.
 
 워치의 건강 화면에서 걷기, 달리기, 자전거 또는 기타 운동을 직접 시작하고 종료할 수 있습니다. 시작 전에 HealthKit 운동 공유 권한을 요청하고 `HKWorkoutSession`과 `HKLiveWorkoutBuilder`로 Apple Watch 센서 세션을 실제로 실행합니다. 운동이 끝나면 HealthKit에 workout을 저장합니다. `workout_live` BLE 메시지는 현재 세션 상태와 30–240 BPM 범위의 최근 심박을 최대 5초 간격으로 Galaxy 화면에 표시합니다. 실시간 BPM은 Health Connect에 별도 레코드로 저장하지 않습니다. WatchLink에서 자동 시작하거나 인위적인 심박 샘플을 만들지 않습니다.
 
-각 레코드의 source UUID를 Health Connect `clientRecordId`로 사용하고 이후 변경에는 더 큰 `clientRecordVersion`을 전달합니다. 삭제도 같은 ID만 대상으로 요청하므로 다른 앱의 기록을 지우지 않습니다. 데이터는 WatchLink BLE로만 Galaxy에 전달됩니다. WatchLink 서버로 건강 기록을 보내지 않습니다.
+각 레코드의 source UUID를 Health Connect `clientRecordId`로 사용합니다. HealthKit object가 `HKMetadataKeySyncVersion`을 제공하면 그 NSNumber를 `clientRecordVersion`으로 전달해 재전송에서도 값이 바뀌지 않게 했습니다. 제공되지 않으면 버전 1을 사용합니다. 이 fallback은 같은 ID의 버전 메타데이터 없는 수정본을 구분할 수 없으므로 해당 기록의 수정 이력은 아직 보장하지 않습니다. 삭제도 같은 ID만 대상으로 요청하므로 다른 앱 기록은 삭제하지 않습니다. 데이터는 WatchLink BLE로만 Galaxy에 전달됩니다. WatchLink 서버로 건강 기록을 보내지 않습니다.
 
 ## 다시 전송과 삭제
 
 - 메시지마다 Health Connect가 `health_ack`로 적용 또는 삭제 결과를 회신합니다.
+- Android는 번역 문구의 접두사가 아니라 `applied`, `deleted`, `deferred`, `skipped`, `permission_denied`, `malformed`, `failed` 결과 코드로 ACK를 판정합니다. 운동 경로를 보존하려고 경로 없는 세션 수정을 보류한 경우 `deferred`로 돌려보내며 HealthKit anchor를 진행하지 않습니다.
 - 성공한 모든 메시지를 확인한 뒤에만 anchor를 진행합니다. 하나라도 실패하면 그 유형의 anchor를 유지하고 다시 동기화할 때 재조회합니다.
 - 7일 또는 30일 선택에 맞춰 새 레코드 시작 시각을 제한합니다. 오래된 기록의 삭제는 원본 ID가 같을 때 전달할 수 있습니다. Health Connect 쪽은 경계 기록과 기기 시계의 작은 차이를 수용하도록 60초 허용 폭을 둡니다.
 - 기본 동기화는 사용자가 버튼을 눌렀을 때 실행됩니다. 자동 동기화를 켜면 HealthKit observer를 시간 단위 빈도로 등록하고, 워치가 페어링된 BLE 연결을 보유할 때 동일한 anchored sync를 실행합니다. watchOS가 백그라운드 전달 시각과 횟수를 정하며 보장은 아닙니다. ACK 전에 연결이 끊기면 anchor를 저장하지 않으므로 다음 동기화에서 같은 HealthKit 변경을 재조회합니다.

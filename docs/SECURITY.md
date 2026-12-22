@@ -56,13 +56,23 @@ Android debug APK는 개발용 서명으로 생성됩니다. 배포 전 Android 
 
 - iPhone test peer는 BLE GATT를 사용하는 독립 개발 앱입니다. 실제 iPhone 설치에는 사용자가 설정한 Xcode 서명이 필요합니다.
 - Python relay stub은 `127.0.0.1:8765` loopback에만 연결할 수 있고 메모리에서 opaque ciphertext test payload를 처리합니다.
+- `relay/durable_server.py`는 별도 loopback-only SQLite prototype입니다. access token hash, per-peer queue, opaque payload, TTL, ack, revoke와 APNs 토큰 등록/교체를 지원합니다. 설정된 외부 키로 APNs 토큰을 AES-256-GCM으로 봉인하고, optional APNs provider와 persistent retry queue를 제공합니다. 실제 APNs/FCM과 앱 client는 통합되지 않았습니다. 두 relay를 합치거나 공용 주소에 배포하지 않았습니다.
+- Android outbox는 SQLite metadata와 Android Keystore AES-GCM ciphertext만 저장합니다. watchOS outbox는 Keychain AES key로 각 envelope를 AES-GCM 봉인하고 file-protected Application Support에 기록합니다. TTL/capacity와 peer hash를 적용하고, unpair 시 해당 peer queue를 지웁니다.
+- 새 피어는 hello에서 capabilities를 협상합니다. `app_ack_v1`는 ID ledger에 저장됐다는 수신 확인만 뜻합니다. 기존 typed result/health/settings ACK가 실제 application result를 나타내며, ATT 완료는 별도입니다. 구형 피어는 ACK 협상 없이 BLE frame sequence 완료까지만 기록합니다.
 - Stub에는 인증과 TLS가 없고 APNs를 호출하지 않습니다. 다른 host 또는 LAN에 바인딩하면 안 됩니다.
-- 수신 메시지 중복 방지 정보는 본문을 제외한 message ID와 만료 시각만 저장하며 앱 프로세스 재시작 뒤에도 유지됩니다. 만료된 ID는 정리하고 최대 16,384개까지 보관합니다. 저장 공간이 차거나 저장에 실패하면 새 명령은 실행하지 않습니다. ID를 명령 실행 전에 기록하므로 중복 실행을 줄이는 대신, 기록 직후 앱이 종료되면 해당 명령을 놓칠 수 있습니다. 정확히 한 번 실행을 보장하지 않습니다. 이는 BLE 재전송 중복을 막는 범위이며, 실제 APNs/relay와 BLE 간 경로 전환은 아직 통합되지 않았습니다.
+- 수신 메시지 중복 방지 정보는 본문을 제외한 message ID와 만료 시각만 저장하며 앱 프로세스 재시작 뒤에도 유지됩니다. 만료된 ID는 정리하고 최대 16,384개까지 보관합니다. 저장 공간이 차거나 저장에 실패하면 새 명령은 실행하지 않습니다. ID를 명령 실행 전에 기록하므로 중복 실행을 줄이는 대신, 기록 직후 앱이 종료되면 해당 명령을 놓칠 수 있습니다. 정확히 한 번 실행을 보장하지 않습니다. Android/watchOS durable outbox와 peer receipt는 앱 간 BLE에 연결됐습니다. 실제 APNs/relay와 BLE 자동 경로 전환은 앱에 통합되지 않았습니다.
 - Synthetic health/call fixture의 `SIMULATED` 문자열은 실제 개인 데이터로 오인되지 않도록 합니다. Test peer는 통화·건강 샘플을 Android에 보내지 않습니다.
 
 ## Research boundaries
 
 Apple Watch Companion과 AWACTIWOW 등 upstream 코드는 복사하거나 실행하지 않았습니다. WatchWitch의 published flow는 root/jailbreak 기반이므로 이 프로젝트에서 실행하지 않습니다. License가 확인되지 않은 Cross/Apple Watch Companion 소스와 제한된 OpiConnect/AWACTIWOW 소스도 통합하지 않습니다. 상세한 commit, evidence scope, license 상태는 [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md)에 있습니다.
+
+## Durable relay and transfer boundaries
+
+- `relay/durable_server.py` accepts opaque ciphertext only. It is loopback-only, uses per-pair/device bearer scope, stores SHA-256 bearer token hashes, limits rows/bytes/TTL, and restricts its SQLite directory/database/WAL modes on POSIX. Its authenticated push-registration API encrypts APNs device tokens at rest with an externally supplied AES-256-GCM key. The optional APNs provider uses ES256 provider tokens and durable retry jobs, but has only mock and local crypto evidence. No TLS deployment or app client is wired and no real APNs request has been made.
+- The `.p8` APNs key must remain on an operator-controlled server secret store. It is absent from the repository and app binaries. APNs credentials, TLS domain, App ID/topic, notification service extension, and production entitlements are not configured.
+- Android face import reads only the user-selected SAF file. It accepts `.watchface` packages at most 10 MB, transfers sequential 3 KB encrypted chunks, and verifies exact length and SHA-256 on Watch before showing Apple's own import action. The WatchLink status does not claim the face became active.
+- Notification picture/icon output is re-encoded to at most 256 px and 3 KB. MessagingStyle fallback includes at most three text messages and 1,000 characters. Arbitrary content URIs, original app databases, accessibility scraping and sensitive apps are excluded.
 
 
 - Recent call history is read only after Android runtime `READ_CALL_LOG` consent. WatchLink reads at most 10 records from the last 7 days and shares them only after a second explicit tap. The permission may be restricted for Play-distributed apps.

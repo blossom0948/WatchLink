@@ -1,5 +1,40 @@
 # 구현 상태
 
+## V9 M0–M3 부분 진행
+
+2026-12-22에 `origin/main`과 V8 작업 트리를 비교했습니다. 작업 HEAD는 원격 main `3cac43962bc1f9dee5e8f04edec604f2151b9234`와 같고 V8 코드는 로컬 미커밋 변경으로 남아 있어 그대로 보존했습니다.
+
+- M0에서 BLE queue admission, 서비스 부재 시 durable outbox dispatch, Health Connect typed outcome을 unit test 대상으로 만들었습니다. Health Connect 문구 접두사에 기대던 ACK 성공 판정을 제거했습니다.
+- M1 transport hardening에서 Android와 watchOS 모두 실제 전송 시도 뒤이며 TTL 안에 있는 해당 peer의 outbox item만 ACK로 제거하도록 했습니다. Android는 무효 ACK를 delivery ticket에 반영하지 않습니다.
+- M1 phase model과 encrypted ping receipt를 추가했습니다. matching `received`/`duplicate` ACK가 도착하기 전에는 `READY`로 보이지 않으며, Android·watchOS의 BLE callback 통합은 실기기에서 아직 검증되지 않았습니다.
+- 앱 양쪽에서 연결 phase별 문구를 표시하고, Android에서 matching ACK 뒤 `READY`인 경우만 데이터 연결됨으로 보입니다. 배터리 샘플은 15분 freshness 정책을 적용합니다.
+- 최신 전체 자동 검사는 Android unit 98개, Python 36개, Swift wire smoke 및 Android/Apple generic build PASS입니다. APNs AES-GCM/JWT 보조 suite 4개도 별도 실행해 통과했습니다. Compose UI test는 APK compile만 됐고 runtime은 `NOT_RUN`입니다.
+- Android lint와 protocol fixture/schema check를 `scripts/test.sh`에 포함하고 Compose 홈 UI instrumentation test APK를 컴파일합니다. UI 테스트 실행, Galaxy/Series 7 BLE 및 센서 테스트는 `NOT_RUN`입니다.
+- V7 grouped glass·Watch artwork 디자인은 유지했습니다. `WatchLinkVisualSystem.kt`의 battery ring에는 stale sample 처리만 추가했고 연결 문구 변경은 기존 컴포넌트 안에서 처리했습니다.
+
+## V9 M2 상태 · 로컬 push-token 등록 조각
+
+relay에 인증된 per-device APNs token 등록·교체와 pair revoke 삭제를 추가했습니다. AES-256-GCM at-rest encryption, APNs HTTP/2 + ES256 provider, content-free background wake, durable retry/backoff, invalid token 정리와 등록 뒤 대기 envelope wake 재개를 구현했습니다. variable-length opaque APNs token도 허용합니다. Python unit 36개와 AES/JWT/migration 보조 test 4개가 통과했습니다.
+
+watch token callback, Android/watchOS relay client, pair enrollment UX와 HTTPS 운영 서버는 없습니다. 실제 APNs 자격증명과 endpoint가 없어 Apple에 네트워크 전송하지 않았습니다. Silent background push는 OS가 지연 또는 생략할 수 있고 APNs accepted 상태는 Watch fetch/display 증거가 아닙니다. 따라서 이 구현으로 Galaxy 알림이 Watch에 전달된다고 볼 수 없습니다.
+
+최신 빌드와 검사 근거는 [TEST_RESULTS.md](TEST_RESULTS.md), V9 구현 로그는 [docs/v9/IMPLEMENTATION_LOG.md](v9/IMPLEMENTATION_LOG.md)에 있습니다. M1은 아직 실기기 수용 기준을 통과하지 않았습니다.
+
+## V9 M3 · 안정적인 건강 버전 일부
+
+HealthKit source metadata에 `HKMetadataKeySyncVersion`이 있으면 BLE payload와 Health Connect `clientRecordVersion`에 그대로 전달합니다. 재시도 때문에 버전이 새로 올라가는 일을 막고 metadata가 없는 레코드는 안정적으로 1을 사용합니다. 같은 UUID가 metadata 없이 수정된 경우 그 수정 순서는 구분하지 못합니다. 수면은 아직 샘플 하나당 stage 하나인 기록이며 밤 단위 session 병합과 원본 member mapping은 남아 있습니다. Swift smoke와 generic watchOS build는 PASS, 실기기 HealthKit·Health Connect·Samsung Health 결과는 `NOT_RUN`입니다.
+
+## V8 로컬 구현 진행
+
+2026-12-21, `work/v8-research-implementation` 브랜치에서 V5 83개 항목과 V7 UI를 보존한 채 추가 구현했습니다. 이 내용은 공개 `v0.7.6` 배포를 변경하지 않습니다.
+
+- Android와 watchOS에 암호화된 bounded durable outbox, retry/backoff, peer receipt 단계, 앱-level delivery event를 연결했습니다. BLE ATT write, 상대 앱 ID receipt, 원본 기능 결과는 별도 상태입니다. 레거시 피어 capability가 없으면 새 타입을 보내지 않습니다.
+- Android 알림은 allowlist/민감/ongoing/service 필터 적용 뒤 최신 40개를 선택하고, 불투명 mirror ID로만 제거합니다. reply/snooze/dismiss/read-request는 원본 알림·허용 목록·PendingIntent 소유를 다시 확인합니다. `MARK_AS_READ` 의미 액션만 요청 가능하며 원본 앱의 실제 읽음 상태는 확인하지 않습니다.
+- 알림 payload는 `EXTRA_PICTURE`, picture `Icon`, 큰 아이콘을 256px / 3 KB JPEG 이내로 변환하고, 텍스트가 비어 있을 때 MessagingStyle 최근 3개 항목을 합칩니다. 사용자가 고르지 않은 알림 앱, 임의 URI, 원본 앱 저장소는 접근하지 않습니다.
+- Galaxy Android SAF에서 고른 `.watchface` 파일(최대 10 MB)을 SHA-256으로 검증하고, 3 KB 순차 조각으로 암호화 BLE 전송합니다. Watch가 정확한 크기와 해시를 확인한 뒤 사용자 확인을 받아 ClockKit import API를 호출합니다. 성공은 Apple callback으로만 보고하며 활성 페이스 변경·목록 API를 주장하지 않습니다.
+- `relay/durable_server.py`는 loopback-only SQLite opaque queue, TTL/capacity, token hash, peer-scoped cursor/ack/revoke와 fake wake provider 테스트를 제공합니다. **Android/watchOS HTTP client, APNs provider, public TLS deployment은 아직 통합하지 않았습니다.** Apple credentials와 사용 승인도 없습니다.
+- 최신 자동 검증은 `./scripts/test.sh`입니다. Android unit tests와 APK, generic watchOS build, iOS test-peer build, Swift pairing/wire smoke(42 fixtures), Python transport/relay tests가 통과했습니다. 실제 Galaxy/Series 7은 붙어 있지 않아 전 항목 DEVICE_PASS는 없습니다.
+
 2026-12-21 기준으로 정리했습니다. `확인됨`은 현재 Mac에서 실행한 빌드나 테스트 결과입니다. `미검증` 기능은 소스가 컴파일되더라도 실제 장치에서 성공했다고 판단하지 않습니다.
 
 ## V5 마스터 구현 작업
@@ -45,7 +80,7 @@ V5의 83개 기능 ID와 구현 기준은 그대로 두고 Android 앱의 기존
 | 워치 배터리 수신 | 예 | 워치 하드웨어 미검증 |
 | 양방향 기기 찾기 | 예 | Galaxy는 워치 햅틱 요청, 워치는 Galaxy 알림음 요청. OEM·실제 워치 결과 미검증 |
 | 선택 앱 알림과 삭제 전달 | 예 | 앱 검색·아이콘 표시·민감 앱 제외를 구현. Android 실알림과 워치 전달 미검증 |
-| 알림 큰 이미지 전달 | 예 | Android `EXTRA_PICTURE`에서 256 px 이하 JPEG를 최대 3,000 byte로 줄여 전송하고 워치 상세에 표시. 실제 앱 알림 payload 미검증 |
+| 알림 이미지 및 메시지 미리보기 | 예 | Public picture Bitmap/Icon, large icon, and bounded MessagingStyle fallback are encoded at ≤256 px and ≤3,000 JPEG bytes. Physical notification payloads remain unverified. |
 | RemoteInput 답장, 알림 미루기 | 예 | 원본 action 실행 및 알림 미루기 구현. WatchLink 자체 RemoteInput 테스트 알림 추가. 실기기 답장 미검증 |
 | 빠른 답장 문구 편집 | 예 | Galaxy에서 최대 3개 문구(각 24자)를 편집해 저장하고 워치와 동기화. 사용자 편집 실기기 확인 전 |
 | Android 통화 상태와 버튼 요청 | 예 | Galaxy에 현재 통화 상태와 앱 내 수락·거절·종료 버튼 추가. Companion 권한과 실제 SIM 통화 미검증 |
@@ -65,7 +100,7 @@ V5의 83개 기능 ID와 구현 기준은 그대로 두고 Android 앱의 기존
 | Android 앱 안 업데이트 흐름 | 예 | 공개 `blossom0948/WatchLink` Release 검색, APK 다운로드 및 서명/version 검사, PackageInstaller handoff. Galaxy installer 화면은 미검증 |
 | 외장 USB 진단 | 예 | 설정에서 USB Host 지원, vendor/product ID, interface count를 읽기 전용으로 검색. dongle firmware 및 Apple Watch 설정은 실행하지 않음 |
 | 음악 세션 제어와 Galaxy 찾기 소리 | 예 | 에뮬레이터 UI 실행. Android 앱별 미디어 동작 미검증 |
-| APNs 중계, 원격 서버 | 아니요 | Apple push 권한·credential과 TLS server가 없어 local stub만 존재 |
+| APNs provider와 durable retry | 부분 | server 코드와 mock/crypto tests가 있음. native token callback/client, credential, TLS deployment 및 real device path는 미연결 |
 | BLE/relay 전달 전환 | 아니요 | real relay는 APNs 자격 증명과 공개 TLS 서버가 없어 앱에 연결하지 않음. 테스트 전송기만 존재 |
 | 앱 재시작을 넘는 BLE 명령 중복 억제 | 예 | Android SharedPreferences와 watchOS UserDefaults에 ID/만료 시각만 저장. 16,384개 상한. 실기기 강제 종료·재부팅 동작은 미검증 |
 | iPhone 없이 워치 최초 활성화 | 아니요 | WatchLink가 초기 설정을 처리하지 않음 |

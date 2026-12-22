@@ -235,6 +235,13 @@ internal object AppUpdateManager {
         return 0
     }
 
+    internal fun currentVersionStatus(installedVersion: String, latestVersion: String): String =
+        if (compareVersions(installedVersion, latestVersion) > 0) {
+            "설치된 빌드가 최신 공개 버전보다 새롭습니다 · $installedVersion"
+        } else {
+            "최신 버전입니다 · $latestVersion"
+        }
+
     private fun normalizeVersion(value: String): String {
         val normalized = value.trim().removePrefix("v").removePrefix("V")
         require(normalized.matches(Regex("\\d+(\\.\\d+){1,3}"))) { "버전 형식이 올바르지 않습니다: $value" }

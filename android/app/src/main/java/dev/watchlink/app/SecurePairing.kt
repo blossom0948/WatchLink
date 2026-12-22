@@ -46,6 +46,10 @@ class SecurePairing(private val context: Context) {
         private set
     @Volatile var ready: Boolean = false
         private set
+    @Volatile var peerCapabilities: Set<String> = emptySet()
+        private set
+
+    fun peerSupports(capability: String): Boolean = capability in peerCapabilities
 
     /** Stable public peer identity used only to scope local appearance settings. */
     val trustedPeerIdentity: String?
@@ -53,13 +57,22 @@ class SecurePairing(private val context: Context) {
 
     fun hello(): JSONObject = Protocol.message("hello", JSONObject()
         .put("publicKey", publicBytes.b64())
-        .put("nonce", nonce.b64()))
+        .put("nonce", nonce.b64())
+        .put("capabilities", org.json.JSONArray(listOf(
+            "durable_outbox_v1", "app_ack_v1", "notification_mark_read_v1", "watch_face_import_v1",
+        ))))
 
     @Synchronized fun receiveHello(message: JSONObject): String? {
         require(Protocol.valid(message) && message.optString("type") == "hello")
         val payload = message.getJSONObject("payload")
         val remotePublic = payload.getString("publicKey").fromB64()
         val remoteNonce = payload.getString("nonce").fromB64()
+        val capabilityArray = payload.optJSONArray("capabilities")
+        peerCapabilities = buildSet {
+            for (index in 0 until (capabilityArray?.length() ?: 0)) {
+                capabilityArray?.optString(index)?.takeIf { it.length <= 64 }?.let(::add)
+            }
+        }
         require(remotePublic.size == 65 && remotePublic[0] == 4.toByte() && remoteNonce.size == 16)
         val remoteKey = decodePublic(remotePublic)
         val agreement = KeyAgreement.getInstance("ECDH")
@@ -84,6 +97,7 @@ class SecurePairing(private val context: Context) {
     @Synchronized fun resetTrust() {
         preferences.edit().remove("trustedPublicKey").apply()
         ready = false
+        peerCapabilities = emptySet()
     }
 
     @Synchronized fun encrypt(message: JSONObject): JSONObject {
@@ -108,6 +122,56 @@ class SecurePairing(private val context: Context) {
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(requireNotNull(trafficKey), "AES"), GCMParameterSpec(128, iv))
         cipher.updateAAD("WatchLink-v1".toByteArray())
         return Protocol.decode(cipher.doFinal(encrypted)).also { require(Protocol.valid(it)) }
+    }
+
+    /** E2EE envelope key is derived from the long-term paired P-256 identity, not a BLE session nonce. */
+    @Synchronized fun encryptRelay(message: JSONObject, pairId: String,
+                                   senderDeviceId: String, recipientDeviceId: String): ByteArray {
+        require(Protocol.valid(message))
+        val id = message.optString("id")
+        val createdAt = message.optLong("timestamp")
+        val expiresAt = MessageIdLedger.expiration(message) ?: error("missing expiry")
+        val key = relayKey(pairId)
+        val aad = relayAad(pairId, senderDeviceId, recipientDeviceId, id, createdAt, expiresAt)
+        val nonce = ByteArray(12).also(SecureRandom()::nextBytes)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        cipher.updateAAD(aad)
+        return nonce + cipher.doFinal(Protocol.encode(message)).also { require(it.size <= 8_192 - 12) }
+    }
+
+    @Synchronized fun decryptRelay(ciphertext: ByteArray, pairId: String, senderDeviceId: String,
+                                   recipientDeviceId: String, logicalMessageId: String,
+                                   createdAtMs: Long, expiresAtMs: Long): JSONObject {
+        require(ciphertext.size in 29..8_192 && createdAtMs > 0 && expiresAtMs > createdAtMs)
+        val nonce = ciphertext.copyOfRange(0, 12)
+        val encrypted = ciphertext.copyOfRange(12, ciphertext.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(relayKey(pairId), "AES"), GCMParameterSpec(128, nonce))
+        cipher.updateAAD(relayAad(pairId, senderDeviceId, recipientDeviceId, logicalMessageId, createdAtMs, expiresAtMs))
+        return Protocol.decode(cipher.doFinal(encrypted)).also { plain ->
+            require(Protocol.valid(plain) && plain.optString("id") == logicalMessageId &&
+                plain.optLong("timestamp") == createdAtMs && MessageIdLedger.expiration(plain) == expiresAtMs)
+        }
+    }
+
+    private fun relayKey(pairId: String): ByteArray {
+        require(pairId.matches(Regex("[A-Za-z0-9._:-]{1,128}")))
+        val remote = preferences.getString("trustedPublicKey", null)?.fromB64()
+            ?: error("trusted peer is not paired")
+        val agreement = KeyAgreement.getInstance("ECDH")
+        agreement.init(keyPair.private)
+        agreement.doPhase(decodePublic(remote), true)
+        return RelayKeyDerivation.derive(agreement.generateSecret(), publicBytes, remote, pairId)
+    }
+
+    private fun relayAad(pairId: String, sender: String, recipient: String, id: String,
+                         createdAtMs: Long, expiresAtMs: Long): ByteArray {
+        require(sender.matches(Regex("[A-Za-z0-9._:-]{1,128}")) &&
+            recipient.matches(Regex("[A-Za-z0-9._:-]{1,128}")) &&
+            id.matches(Regex("[A-Za-z0-9._:-]{1,128}")))
+        return ("WatchLink-relay-envelope-v1\u0000$pairId\u0000$sender\u0000$recipient\u0000$id\u0000$createdAtMs\u0000$expiresAtMs")
+            .toByteArray(Charsets.UTF_8)
     }
 
     private fun loadKey(): KeyPair {

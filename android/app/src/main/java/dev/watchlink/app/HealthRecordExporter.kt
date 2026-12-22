@@ -117,7 +117,7 @@ class HealthRecordExporter(private val context: Context) {
             listOf(HealthCsvRow("sleep_session", instant(record.startTime), instant(record.endTime), total.toString(), "min", source(record)))
         }
         read(ExerciseSessionRecord::class, HealthPermission.getReadPermission(ExerciseSessionRecord::class)) { record ->
-            val type = ExerciseSessionRecord.EXERCISE_TYPE_INT_TO_STRING_MAP[record.exerciseType] ?: record.exerciseType.toString()
+            val type = HealthRecordMapping.exerciseTypeName(record.exerciseType)
             val minutes = Duration.between(record.startTime, record.endTime).toMinutes()
             listOf(HealthCsvRow("exercise_$type", instant(record.startTime), instant(record.endTime), minutes.toString(), "min", source(record)))
         }

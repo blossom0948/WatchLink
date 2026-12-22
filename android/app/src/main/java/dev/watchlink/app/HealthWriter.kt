@@ -33,27 +33,29 @@ class HealthWriter(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
 
-    fun apply(payload: JSONObject, complete: (String) -> Unit) {
+    fun apply(payload: JSONObject, complete: (HealthWriteOutcome) -> Unit) {
         scope.launch {
             writeMutex.withLock {
-                val result = runCatching { applyNow(payload) }.getOrElse { "건강 기록 실패: ${it.javaClass.simpleName}" }
-                LinkRuntime.state.value = LinkRuntime.state.value.copy(healthStatus = result)
-                complete(result)
+                val outcome = runCatching { applyNow(payload) }
+                    .getOrElse { HealthWriteOutcome.Failed("건강 기록 실패: ${it.javaClass.simpleName}") }
+                LinkRuntime.state.value = LinkRuntime.state.value.copy(healthStatus = outcome.detail)
+                complete(outcome)
             }
         }
     }
 
-    private suspend fun applyNow(payload: JSONObject): String {
+    private suspend fun applyNow(payload: JSONObject): HealthWriteOutcome {
         if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE)
-            return "Health Connect 사용 불가"
+            return HealthWriteOutcome.Failed("Health Connect 사용 불가")
         val kind = payload.optString("kind")
         val id = payload.optString("sourceId")
-        if (id.isBlank() || id.length > 128) return "건강 원본 ID 오류"
+        if (id.isBlank() || id.length > 128) return HealthWriteOutcome.Malformed("건강 원본 ID 오류")
         val operation = payload.optString("operation", "upsert")
         val client = HealthConnectClient.getOrCreate(context)
         if (operation == "delete") {
-            val permission = writePermission(kind) ?: return "건강 항목 미지원"
-            if (permission !in client.permissionController.getGrantedPermissions()) return "Galaxy 건강 쓰기 권한 필요"
+            val permission = writePermission(kind) ?: return HealthWriteOutcome.Skipped("건강 항목 미지원")
+            if (permission !in client.permissionController.getGrantedPermissions())
+                return HealthWriteOutcome.PermissionDenied("Galaxy 건강 쓰기 권한 필요")
             val clientId = "watchlink-$id"
             when (kind) {
                 "steps" -> client.deleteRecords(StepsRecord::class, emptyList(), listOf(clientId))
@@ -69,11 +71,11 @@ class HealthWriter(private val context: Context) {
                 }
                 "restingHeartRate" -> client.deleteRecords(RestingHeartRateRecord::class, emptyList(), listOf(clientId))
                 "vo2Max" -> client.deleteRecords(Vo2MaxRecord::class, emptyList(), listOf(clientId))
-                else -> return "건강 항목 미지원"
+                else -> return HealthWriteOutcome.Skipped("건강 항목 미지원")
             }
-            return "Health Connect에서 WatchLink 기록 삭제됨"
+            return HealthWriteOutcome.Deleted("Health Connect에서 WatchLink 기록 삭제됨")
         }
-        if (operation != "upsert") return "건강 동작 미지원"
+        if (operation != "upsert") return HealthWriteOutcome.Skipped("건강 동작 미지원")
         val startMs = payload.optLong("startMs")
         val endMs = payload.optLong("endMs")
         val value = payload.optDouble("value")
@@ -82,9 +84,10 @@ class HealthWriter(private val context: Context) {
         if (id.isBlank() || startMs <= 0 || endMs < startMs || endMs > now + 60_000 ||
             !HealthSyncWindowPolicy.isSupported(syncWindowDays) ||
             !HealthSyncWindowPolicy.isWithinWindow(startMs, now, syncWindowDays) ||
-            (kind != "workout" && !value.isFinite())) return "건강 기록 형식 오류"
-        val permission = writePermission(kind) ?: return "건강 항목 미지원"
-        if (permission !in client.permissionController.getGrantedPermissions()) return "Galaxy 건강 쓰기 권한 필요"
+            (kind != "workout" && !value.isFinite())) return HealthWriteOutcome.Malformed("건강 기록 형식 오류")
+        val permission = writePermission(kind) ?: return HealthWriteOutcome.Skipped("건강 항목 미지원")
+        if (permission !in client.permissionController.getGrantedPermissions())
+            return HealthWriteOutcome.PermissionDenied("Galaxy 건강 쓰기 권한 필요")
         val model = payload.optString("deviceModel", "unknown").take(80)
         val manufacturer = payload.optString("manufacturer", "unknown").take(80)
         val device = Device(type = if (model.contains("Watch", true)) Device.TYPE_WATCH else Device.TYPE_UNKNOWN,
@@ -99,33 +102,34 @@ class HealthWriter(private val context: Context) {
         when (kind) {
             "steps" -> {
                 val count = value.toLong()
-                if (count !in 1..1_000_000) return "걸음 수 범위 오류"
+                if (count !in 1..1_000_000) return HealthWriteOutcome.Malformed("걸음 수 범위 오류")
                 client.insertRecords(listOf(StepsRecord(start, startZone, end, endZone, count, metadata)))
             }
             "heartRate" -> {
                 val bpm = value.toLong()
-                if (bpm !in 1..300) return "심박수 범위 오류"
+                if (bpm !in 1..300) return HealthWriteOutcome.Malformed("심박수 범위 오류")
                 client.insertRecords(listOf(HeartRateRecord(start, startZone, end, endZone,
                     listOf(HeartRateRecord.Sample(start, bpm)), metadata)))
             }
             "distance" -> {
-                if (value !in 0.01..100_000.0) return "거리 범위 오류"
+                if (value !in 0.01..100_000.0) return HealthWriteOutcome.Malformed("거리 범위 오류")
                 client.insertRecords(listOf(DistanceRecord(start, startZone, end, endZone, Length.meters(value), metadata)))
             }
             "cyclingDistance" -> {
-                if (value !in 0.01..100_000.0) return "자전거 거리 범위 오류"
+                if (value !in 0.01..100_000.0) return HealthWriteOutcome.Malformed("자전거 거리 범위 오류")
                 client.insertRecords(listOf(DistanceRecord(start, startZone, end, endZone, Length.meters(value), metadata)))
             }
             "activeCalories" -> {
-                if (value !in 0.01..20_000.0) return "활동 칼로리 범위 오류"
+                if (value !in 0.01..20_000.0) return HealthWriteOutcome.Malformed("활동 칼로리 범위 오류")
                 client.insertRecords(listOf(ActiveCaloriesBurnedRecord(start, startZone, end, endZone, Energy.kilocalories(value), metadata)))
             }
             "oxygenSaturation" -> {
-                if (value !in 0.0..100.0) return "혈중 산소 범위 오류"
+                if (value !in 0.0..100.0) return HealthWriteOutcome.Malformed("혈중 산소 범위 오류")
                 client.insertRecords(listOf(OxygenSaturationRecord(start, startZone, Percentage(value), metadata)))
             }
             "sleepSession" -> {
-                val stageType = HealthRecordMapping.sleepStage(payload.optString("stage")) ?: return "수면 단계 오류"
+                val stageType = HealthRecordMapping.sleepStage(payload.optString("stage"))
+                    ?: return HealthWriteOutcome.Malformed("수면 단계 오류")
                 val stage = SleepSessionRecord.Stage(start, end, stageType)
                 val record = SleepSessionRecord(start, startZone, end, endZone, metadata,
                     payload.optString("title").takeIf { it.isNotBlank() } ?: "WatchLink 수면 기록",
@@ -136,20 +140,23 @@ class HealthWriter(private val context: Context) {
                 val exerciseType = HealthRecordMapping.exerciseType(payload.optString("exerciseType"))
                 val title = payload.optString("title", "운동").take(80)
                 val routePayload = payload.optJSONArray("routePoints")
-                if (payload.has("routePoints") && routePayload == null) return "운동 경로 형식 오류"
+                if (payload.has("routePoints") && routePayload == null)
+                    return HealthWriteOutcome.Malformed("운동 경로 형식 오류")
                 val hasRouteWritePermission = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE in
                     client.permissionController.getGrantedPermissions()
                 if (routePayload == null && WorkoutRouteWritePolicy.shouldSkipRouteLessUpdate(
                         hasRouteWritePermission, WorkoutRouteWritePolicy.hasKnownRoute(context, id))) {
-                    return "Health Connect에 기존 운동 경로 보존 · 경로 없는 세션 갱신은 건너뜀"
+                    return HealthWriteOutcome.Deferred("기존 운동 경로 보존 · 경로 없는 세션 갱신은 보류됨")
                 }
                 val route = if (routePayload == null) null else {
                     if (!hasRouteWritePermission)
-                        return "Galaxy 운동 경로 쓰기 권한 필요"
-                    if (routePayload.length() > ExerciseRoutePolicy.MAX_POINTS) return "운동 경로 좌표 수 오류"
+                        return HealthWriteOutcome.PermissionDenied("Galaxy 운동 경로 쓰기 권한 필요")
+                    if (routePayload.length() > ExerciseRoutePolicy.MAX_POINTS)
+                        return HealthWriteOutcome.Malformed("운동 경로 좌표 수 오류")
                     val points = (0 until routePayload.length()).map { index ->
-                        val point = routePayload.optJSONArray(index) ?: return "운동 경로 좌표 형식 오류"
-                        if (point.length() !in 3..4) return "운동 경로 좌표 형식 오류"
+                        val point = routePayload.optJSONArray(index)
+                            ?: return HealthWriteOutcome.Malformed("운동 경로 좌표 형식 오류")
+                        if (point.length() !in 3..4) return HealthWriteOutcome.Malformed("운동 경로 좌표 형식 오류")
                         val timeMs = point.optLong(0, -1L)
                         val latitude = point.optDouble(1, Double.NaN)
                         val longitude = point.optDouble(2, Double.NaN)
@@ -158,7 +165,7 @@ class HealthWriter(private val context: Context) {
                         ExerciseRoutePoint(timeMs, latitude, longitude, altitude)
                     }
                     val normalized = ExerciseRoutePolicy.normalize(points, startMs, endMs)
-                        ?: return "운동 경로 좌표·시간 오류"
+                        ?: return HealthWriteOutcome.Malformed("운동 경로 좌표·시간 오류")
                     ExerciseRoute(normalized.map { point ->
                         ExerciseRoute.Location(
                             time = Instant.ofEpochMilli(point.timestampMs),
@@ -174,7 +181,7 @@ class HealthWriter(private val context: Context) {
             }
             "restingHeartRate" -> {
                 val bpm = value.toLong()
-                if (bpm !in 1..300) return "안정 시 심박 범위 오류"
+                if (bpm !in 1..300) return HealthWriteOutcome.Malformed("안정 시 심박 범위 오류")
                 client.insertRecords(listOf(RestingHeartRateRecord(
                     time = start,
                     zoneOffset = startZone,
@@ -183,7 +190,7 @@ class HealthWriter(private val context: Context) {
                 )))
             }
             "vo2Max" -> {
-                if (value !in 5.0..100.0) return "VO₂ max 범위 오류"
+                if (value !in 5.0..100.0) return HealthWriteOutcome.Malformed("VO₂ max 범위 오류")
                 client.insertRecords(listOf(Vo2MaxRecord(
                     time = start,
                     zoneOffset = startZone,
@@ -205,7 +212,7 @@ class HealthWriter(private val context: Context) {
             "vo2Max" -> "VO₂ max"
             else -> "활동 칼로리"
         }
-        return "Health Connect에 $label 기록됨 · Samsung Health 표시 미확인"
+        return HealthWriteOutcome.Applied("Health Connect에 $label 기록됨 · Samsung Health 표시 미확인")
     }
 
     private fun writePermission(kind: String) = when (kind) {

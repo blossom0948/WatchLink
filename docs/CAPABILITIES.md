@@ -1,5 +1,12 @@
 # 기능별 capability와 근거
 
+## V8 branch additions
+
+- **Durable app BLE path** — SQLite/Keystore Android outbox and Keychain/file-protected watchOS outbox are compiled into both native targets. Message-ID receipt, ATT completion and typed function response are distinct. Android test coverage and generic Watch compilation passed; physical pair/reconnect is NOT_RUN.
+- **Notification actions and content** — source-owned PendingIntent revalidation, semantic mark-read request, filter-first snapshot, MessagingStyle fallback and capped public notification images are implemented. The source app's final read state and real OEM PendingIntent callbacks are not verified.
+- **Apple face import** — Android SAF → hash-verified encrypted BLE chunks → explicit watchOS ClockKit user import callback. Export, active-face read/change and physical Apple import are not implemented or tested.
+- **Durable relay server** — loopback-only SQLite HTTP test server has per-peer opaque queues, cursor ACK, TTL, credential hashes, file permissions and fake provider coverage. There is no app-side relay client or APNs integration, and it must not be exposed outside loopback.
+
 상태는 `EngineContracts.kt`의 enum 값과 일치합니다. `SUPPORTED`는 해당 Android public API를 현재 환경에서 쓸 수 있다는 뜻일 수 있고, Series 7 GPS end-to-end 성공을 의미하지 않습니다. 각 항목의 범위와 근거를 함께 봐야 합니다.
 
 모든 V5 기능은 ID별로 [FEATURE_MATRIX.md](FEATURE_MATRIX.md)에 기록했습니다. 이 matrix는 83개 항목 전체에 대상, 전제, 실패 이유, 대안, 검증 범위와 현재 전송 경로를 붙입니다.
@@ -13,7 +20,7 @@
 | Apple 최초 설정/재설정 | REQUIRES_IPHONE | PUBLIC_API | Apple 공식 iPhone 경로 유지. 독립 초기화 성공 미주장 |
 | Apple Watch 시스템 설정 제어 | BLOCKED | BLOCKED | 공개 앱 API로 밝기·집중 모드·Wi-Fi·페어링·초기화 변경 불가. WatchLink 자체 설정만 변경 |
 | Android notification listener/RemoteInput | 권한 및 원본 action 필요 | PUBLIC_API | 선택 앱에 대해 실제 기기 확인 필요. 모든 앱의 답장 보장 불가 |
-| 알림 이미지 전달 | 알림 picture extra와 개인정보 허용 조건 | PUBLIC_API | 최대 256 px, JPEG 3,000 byte 이하로만 보냄. 실기기 알림 표시는 미검증 |
+| 알림 사진/아이콘과 MessagingStyle | Android public picture Icon/Bitmap, large Icon and `EXTRA_MESSAGES` | PUBLIC_API | 최근 3개 text, 1,000자, 256 px 및 JPEG 3,000 byte 이하. Arbitrary attachment URI는 제외. 실기기 알림 표시 미검증 |
 | Watch 빠른 답장 편집 | WatchLink settings protocol | REPOSITORY_SAMPLE | Galaxy에서 최대 3개, 각각 최대 24자로 편집해 워치에 동기화. RemoteInput action 필요하며 실기기 미검증 |
 | 통화 수락·거절·종료 | `MANAGE_ONGOING_CALLS` 및 association 조건 | PUBLIC_API | API 권한 상태만으로 실제 Watch 제어를 보장하지 않음 |
 | Galaxy 통화 상태 앱 화면 | CallBridge가 전달한 상태 | PUBLIC_API | 현재 통화의 이름 또는 마스킹 번호와 수락·거절·종료 요청을 표시. 실기기 통화 검증 전 |

@@ -63,9 +63,9 @@ enum Wire {
     static let maxBytes = 8192
     private static let knownTypes: Set<String> = [
         "hello", "secure", "ping", "ack", "result", "error",
-        "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "workout_live",
+        "notification", "notification_remove", "notification_snapshot_begin", "notification_snapshot_end", "notification_refresh", "reply", "snooze", "notification_dismiss", "notification_mark_read", "watch_face_import_begin", "watch_face_import_chunk", "watch_face_import_finish", "watch_face_import_cancel", "workout_live",
         "call_state", "call_command", "unpair", "health", "health_ack", "battery",
-        "music_command", "find_phone", "find_watch", "settings_patch", "settings_result",
+        "music_command", "find_phone", "find_watch", "settings_patch", "settings_result", "relay_config",
         "calendar_snapshot", "weather_snapshot", "contacts_snapshot", "camera_command", "message_compose", "call_history_snapshot", "timer_request", "phone_battery"
     ]
 
@@ -216,19 +216,25 @@ struct Fragmenter {
 
 final class Reassembler {
     private let maxPendingMessages = 8
+    private let now: () -> Date
     private struct Pending { let created: Date; let total: Int; var chunks: [Data?] }
     private var pending: [UInt32: Pending] = [:]
+
+    init(now: @escaping () -> Date = Date.init) {
+        self.now = now
+    }
 
     func accept(_ packet: Data) throws -> Data? {
         let bytes = [UInt8](packet)
         guard bytes.count >= 9 else { throw Wire.WireError.invalid }
-        pending = pending.filter { Date().timeIntervalSince($0.value.created) < 15 }
+        let observedAt = now()
+        pending = pending.filter { observedAt.timeIntervalSince($0.value.created) < 15 }
         let id = UInt32(bytes[0]) << 24 | UInt32(bytes[1]) << 16 | UInt32(bytes[2]) << 8 | UInt32(bytes[3])
         let index = Int(bytes[4]) << 8 | Int(bytes[5])
         let total = Int(bytes[6]) << 8 | Int(bytes[7])
         guard total > 0, total <= Wire.maxBytes, index < total else { throw Wire.WireError.invalid }
         guard pending[id] != nil || pending.count < maxPendingMessages else { throw Wire.WireError.invalid }
-        var item = pending[id] ?? Pending(created: Date(), total: total, chunks: Array(repeating: nil, count: total))
+        var item = pending[id] ?? Pending(created: observedAt, total: total, chunks: Array(repeating: nil, count: total))
         guard item.total == total else { throw Wire.WireError.invalid }
         let body = Data(bytes.dropFirst(8))
         if let prior = item.chunks[index], prior != body { throw Wire.WireError.invalid }

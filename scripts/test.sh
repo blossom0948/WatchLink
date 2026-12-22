@@ -17,7 +17,15 @@ fi
 
 printf '%s\n' 'Building Android and running unit tests'
 (cd "$WATCHLINK_ROOT" && python3 scripts/generate_feature_inventory.py --check)
-(cd "$WATCHLINK_ROOT/android" && ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest --console=plain)
+(cd "$WATCHLINK_ROOT" && python3 -m json.tool protocol/schema/watchlink-v1.schema.json >/dev/null)
+(cd "$WATCHLINK_ROOT/android" && ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug --console=plain)
+
+ANDROID_ADB="${ANDROID_HOME:-}/platform-tools/adb"
+if [ -x "$ANDROID_ADB" ] && "$ANDROID_ADB" devices | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }'; then
+  (cd "$WATCHLINK_ROOT/android" && ./gradlew --no-daemon :app:connectedDebugAndroidTest --console=plain)
+else
+  printf '%s\n' 'Android UI instrumentation: NOT_RUN (no authorized Android device or emulator attached)'
+fi
 
 printf '%s\n' 'Building watchOS app'
 xcodebuild -project "$WATCHLINK_ROOT/apple/WatchLink.xcodeproj" \
@@ -37,6 +45,7 @@ printf '%s\n' 'Running Swift wire and pairing tests'
 xcrun swiftc -parse-as-library -o "$WATCHLINK_SMOKE_BIN" \
   "$WATCHLINK_ROOT/apple/WatchLinkShared/Wire.swift" \
   "$WATCHLINK_ROOT/apple/WatchLinkShared/SecurePairing.swift" \
+  "$WATCHLINK_ROOT/apple/WatchLinkShared/HealthRecordVersionPolicy.swift" \
   "$WATCHLINK_ROOT/scripts/wire-smoke.swift"
 "$WATCHLINK_SMOKE_BIN"
 

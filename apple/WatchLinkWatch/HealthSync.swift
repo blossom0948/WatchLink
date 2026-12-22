@@ -320,7 +320,8 @@ enum HealthSync {
                                 "sourceName": quantity.sourceRevision.source.name,
                                 "deviceModel": quantity.device?.model ?? "unknown",
                                 "manufacturer": quantity.device?.manufacturer ?? "unknown",
-                                "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
+                                "recordVersion": HealthRecordVersionPolicy.resolve(
+                                    quantity.metadata?[HKMetadataKeySyncVersion])
                             ], ttlMs: 604_800_000))
                         }
                         messages += (deleted ?? []).map {
@@ -367,7 +368,8 @@ enum HealthSync {
                                 "sourceName": category.sourceRevision.source.name,
                                 "deviceModel": category.device?.model ?? "unknown",
                                 "manufacturer": category.device?.manufacturer ?? "unknown",
-                                "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
+                                "recordVersion": HealthRecordVersionPolicy.resolve(
+                                    category.metadata?[HKMetadataKeySyncVersion])
                             ], ttlMs: 604_800_000))
                         }
                         messages += (deleted ?? []).map {
@@ -413,7 +415,8 @@ enum HealthSync {
                             "sourceName": workout.sourceRevision.source.name,
                             "deviceModel": workout.device?.model ?? "unknown",
                             "manufacturer": workout.device?.manufacturer ?? "unknown",
-                            "recordVersion": Int64(Date().timeIntervalSince1970 * 1000)
+                            "recordVersion": HealthRecordVersionPolicy.resolve(
+                                workout.metadata?[HKMetadataKeySyncVersion])
                         ], ttlMs: 604_800_000))
                     }
                     messages += (deleted ?? []).map {
@@ -500,7 +503,8 @@ enum HealthSync {
                             "sourceName": workout.sourceRevision.source.name,
                             "deviceModel": workout.device?.model ?? "unknown",
                             "manufacturer": workout.device?.manufacturer ?? "unknown",
-                            "recordVersion": Int64(Date().timeIntervalSince1970 * 1000),
+                            "recordVersion": HealthRecordVersionPolicy.resolve(
+                                workout.metadata?[HKMetadataKeySyncVersion]),
                             "routePoints": points,
                         ], ttlMs: 604_800_000))
                     }
@@ -991,6 +995,17 @@ final class WatchLiveWorkoutController: NSObject, ObservableObject,
 }
 
 final class WatchWorkoutAppDelegate: NSObject, WKApplicationDelegate {
+    @MainActor var onAPNsDeviceToken: ((Data) -> Void)?
+    @MainActor var onAPNsRegistrationFailure: ((String) -> Void)?
+
+    func didRegisterForRemoteNotifications(withDeviceToken deviceToken: Data) {
+        Task { @MainActor in onAPNsDeviceToken?(deviceToken) }
+    }
+
+    func didFailToRegisterForRemoteNotificationsWithError(_ error: Error) {
+        Task { @MainActor in onAPNsRegistrationFailure?(error.localizedDescription) }
+    }
+
     func handleActiveWorkoutRecovery() {
         WatchLiveWorkoutController.shared.recoverActiveWorkout()
     }

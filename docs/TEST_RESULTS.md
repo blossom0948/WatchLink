@@ -1,5 +1,93 @@
 # 빌드 및 자동 검증 결과
 
+## V11 / WatchLink 0.7.9 · 2026-12-22
+
+| 검사 | 결과 |
+|---|---|
+| `bash scripts/test.sh` | PASS · exit 0 |
+| Android JUnit | PASS · 105 tests, 0 failures, 0 errors, 0 skipped |
+| Android 16 emulator UI | PASS · 7 tests, 0 failures |
+| Android build and lint | PASS |
+| watchOS / iOS TestPeer generic builds | PASS · compile only |
+| Swift wire/pairing smoke | PASS · 43 shared fixtures |
+| Python relay/transport | PASS · 38 tests |
+| Android APK | `dev.watchlink.app` · v0.7.9 · versionCode 20 · debug signer |
+| Apple Watch / Galaxy physical acceptance | NOT_RUN |
+
+UI coverage includes the simplified setup page, primary tabs, music route, and the 83-row feature-status list with expandable per-feature details. Required Bluetooth permission denial was separately exercised on Android 16 and closed the app activity. No Apple Watch or Galaxy hardware was used for this result.
+
+## V10 M1/M2 확장 · 2026-12-22
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android JUnit | PASS · 104 tests, 0 failures, 0 errors, 0 skipped |
+| Android debug APK / AndroidTest APK assemble | PASS |
+| Android lint | PASS · 0 errors, 74 warnings |
+| Android native relay HTTP | PASS · loopback contract plus actual local Python durable relay round trip with synthetic ciphertext, inbox, ACK, revoke |
+| watchOS / iOS TestPeer generic target | PASS · unsigned compile only, no simulator/device launch |
+| Swift wire/pairing smoke | PASS · 43 shared fixtures |
+| Python transport/relay/APNs provider | PASS · 38 tests |
+| `./scripts/test-relay-apns.sh` | PASS · 4 local crypto/JWT tests, no Apple provider request |
+| Android UI instrumentation | `NOT_RUN` · no authorized Android device or emulator attached |
+| Galaxy / Apple Watch Series 7 / actual APNs | `NOT_RUN` · no physical/hardware or Apple push evidence |
+| APK | `dev.watchlink.app` · v0.7.7 · versionCode 18 · Android Debug signer |
+| APK SHA-256 | `3b533f250b52eb3fe355e4383dbe39130112a6a2df8bb34eed3c60fc8fcf9802` |
+
+Native HTTP tests use an in-process contract server and the Python durable server on loopback with synthetic opaque ciphertext. They validate app-client/server HTTP interoperability, not paired Android Keystore encryption output, watchOS native-client interoperability, hosted TLS, or physical radio behavior. The 83-row feature status and remaining blockers are recorded in `docs/FEATURE_MATRIX.md` and `docs/v10/REMAINING_BLOCKERS.md`.
+
+## V9 M0/M1/M2 · 2026-12-22
+
+현재 `work/v8-research-implementation` 작업 트리 기준입니다. V8 변경은 미커밋 상태로 보존했고 원격 `main`은 같은 `3cac43962bc1f9dee5e8f04edec604f2151b9234` HEAD입니다. 원격 Release 또는 서버 배포는 하지 않았습니다.
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/doctor.sh` | PASS · Xcode 27.3, watchOS SDK 27.3, iOS Simulator SDK 27.2, Gradle 9.7.1, Android SDK 발견 |
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android JUnit | PASS · 98 tests, 0 failures, 0 errors, 0 skipped |
+| Android `:app:assembleDebug` | PASS |
+| Android `:app:assembleDebugAndroidTest` | PASS · Compose home UI test APK compiled |
+| Android `:app:lintDebug` | PASS · 0 errors, 66 warnings |
+| Protocol schema and app inventory | PASS · schema JSON parses and 83 feature rows match generated asset |
+| watchOS generic Simulator destination | PASS · compile only, simulator not launched |
+| iOS test-peer generic destination | PASS · compile only |
+| Swift wire/pairing smoke | PASS · 42 shared fixtures, ACK attempt/expiry/status and transport-phase assertions |
+| Python transport and relay | PASS · 36 tests, including durable APNs retry and token lifecycle mock paths |
+| `./scripts/test-relay-apns.sh` | PASS · 4 local AES-GCM / ES256 JWT and safe-migration tests with generated keys |
+| Android UI instrumentation | `NOT_RUN` · no authorized Android device or emulator attached |
+| Galaxy and Apple Watch Series 7 | `NOT_RUN` · no physical devices attached |
+| APNs real-device test | `BLOCKED_EXTERNAL` · no provider key, signed Watch target/token callback, native clients, or deployed TLS endpoint. No Apple request was made |
+| APK | `dev.watchlink.app` · v0.7.6 · versionCode 18 · debug build |
+| APK size / SHA-256 | 47,035,739 bytes · `a8ff5b71c111e76118212c81601e07c089282eff665cdac216418925421397f7` |
+
+Android/watchOS는 BLE phase를 별도 상태로 유지하고 encrypted ping의 peer 앱 ACK 뒤 `READY`로 전환하도록 수정했습니다. 앱 양쪽 UI에 단계별 연결 문구를 표시합니다. ACK status allowlist와 배터리 freshness 경계는 unit/smoke로 확인했습니다. Relay에는 AES-GCM 저장, optional HTTP/2 APNs provider와 persistent retry queue가 있지만 mock/local crypto tests만 통과했습니다. HealthKit metadata version 전달 policy도 smoke-tested됐습니다. Native clients와 실제 APNs 호출은 아직 없고 실제 callback 경쟁과 무선 연결은 `NOT_RUN`입니다.
+
+`unitTests.isReturnDefaultValues = true` was removed. Local unit tests no longer rely on default return values from unimplemented Android framework stubs. The new Compose test compiled but its assertions did not run without an Android runtime.
+
+## V8 local branch · 2026-12-21
+
+`work/v8-research-implementation`에서 WatchLink v0.7.6 프로젝트를 유지하며 실행한 결과입니다. 공개 GitHub Release나 서버 배포는 하지 않았습니다.
+
+| 검사 | 결과 |
+|---|---|
+| `./scripts/test.sh` | PASS · exit 0 |
+| Android debug assemble | PASS |
+| Android JUnit | PASS · 82 tests, 0 failures, 0 skipped |
+| Android `:app:lintDebug` | PASS · 0 errors, 66 warnings |
+| watchOS generic Simulator destination | PASS · compile only |
+| iOS test-peer generic Simulator destination | PASS · compile only |
+| Swift wire/pairing smoke | PASS · 42 shared fixtures |
+| Python transport and relay | PASS · 24 tests including SQLite restart, credential isolation, revocation, private file mode, expiry and fake wake provider |
+| V5 feature inventory | PASS · 83 rows, generated app asset matches |
+| APK path | `android/app/build/outputs/apk/debug/app-debug.apk` |
+| APK identity | `dev.watchlink.app` · v0.7.6 · versionCode 18 · debug build |
+| APK size / SHA-256 | 47,006,772 bytes · `df9864306ebfc026b7482334c0d7c4903e8bbddedc87a1bf936590d974c4f012` |
+| Android signer | Existing debug certificate SHA-256 `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches the prior v0.7.6 signer |
+| Galaxy / Series 7 physical tests | NOT_RUN · no Android device or Apple Watch attached |
+| APNs real-device test | BLOCKED · no Apple push credentials, notification extension, deployed TLS endpoint, or client integration |
+
+Build evidence does not prove the radio, Samsung Telecom/Health Connect UI, HealthKit permissions, ClockKit import on Series 7, or watchOS background behavior. Local relay tests use opaque synthetic ciphertext and a fake wake provider. They are not APNs delivery evidence.
+
 ## V5 기능 유지 + V7 Android 디자인 · local v0.7.6
 
 `./scripts/test.sh`를 실제 운동 세션·실시간 심박, opt-in 운동 경로 동기화, 경로 보존, Galaxy 원본 알림 새로고침·삭제, 7일/30일 동기화 기간 선택을 반영한 뒤 실행했습니다.
@@ -14,7 +102,7 @@
 | Swift wire/pairing smoke | PASS · framing, pairing, restart-safe deduplication, health sample policy, 36 shared fixtures |
 | Python transport/relay harness | PASS · 11 tests |
 | V5 inventory asset check | PASS · 83 unique IDs |
-| Debug APK identity | `dev.watchlink.app` · v0.7.6 · versionCode 17 · compileSdk 37 · targetSdk 36 |
+| Debug APK identity | `dev.watchlink.app` · v0.7.6 · versionCode 18 · compileSdk 37 · targetSdk 36 |
 | APK size / SHA-256 | 46,877,520 bytes · `a5e946b9c54ccf4e12971d503004cf80797b27b37fcaf5dd00c939a21ad47079` |
 | APK signer | `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` · matches the public v0.7.6 APK |
 | Public v0.7.6 Release | PASS · [`WatchLink-android.apk`](https://github.com/blossom0948/WatchLink/releases/download/v0.7.6/WatchLink-android.apk) and source ZIP published; anonymous APK download matches local SHA-256 |

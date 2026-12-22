@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "11111111-2222-4333-8444-555555555557",
+  "type": "relay_config",
+  "timestamp": 1700000000000,
+  "ttlMs": 120000,
+  "payload": {
+    "baseUrl": "https://relay.example.test",
+    "pairId": "fixture-pair",
+    "galaxyDeviceId": "fixture-galaxy",
+    "watchDeviceId": "fixture-watch",
+    "watchToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+}

@@ -8,48 +8,149 @@ struct WatchLinkWatchApp: App {
     @StateObject private var link = WatchLinkManager()
     @WKApplicationDelegateAdaptor(WatchWorkoutAppDelegate.self) private var workoutDelegate
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var internetProbeEndpoint = UserDefaults.standard.string(forKey: "watchLinkInternetProbeEndpoint") ?? ""
+    @State private var relayBaseURL = UserDefaults.standard.string(forKey: "watchLinkRelayBaseURL") ?? ""
+    @State private var relayPairID = UserDefaults.standard.string(forKey: "watchLinkRelayPairID") ?? "watchlink-pair"
+    @State private var relayLocalDeviceID = UserDefaults.standard.string(forKey: "watchLinkRelayLocalDeviceID") ?? "watch"
+    @State private var relayRemoteDeviceID = UserDefaults.standard.string(forKey: "watchLinkRelayRemoteDeviceID") ?? "galaxy"
+    @State private var relayBearerToken = ""
 
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 List {
-                    Section("연결") {
-                        Label(link.status, systemImage: link.isPaired ? "link" : "link.badge.plus")
-                            .contentTransition(.opacity)
-                        if let sas = link.sas {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("확인 코드")
-                                Text(sas).font(.title2).monospacedDigit()
-                                if !link.isPaired {
-                                    Button("Galaxy와 같은 코드입니다") { link.confirmPairing() }
-                                        .buttonStyle(.borderedProminent)
-                                        .watchLinkGlassEffect()
+                    Section {
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack(spacing: 9) {
+                                Image(systemName: link.transportPhase.isReady ? "checkmark.circle.fill" : "applewatch")
+                                    .font(.title3)
+                                    .foregroundStyle(link.transportPhase.isReady ? .green : .secondary)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(link.transportPhase.isReady ? "Galaxy 연결됨" : "내 워치")
+                                        .font(.headline)
+                                    Text(link.transportPhase.displayLabel)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .contentTransition(.opacity)
+                                        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: link.transportPhase)
                                 }
                             }
+                            if let sas = link.sas {
+                                VStack(alignment: .leading, spacing: 7) {
+                                    Text("연결 코드")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(sas).font(.title2.monospacedDigit())
+                                    if !link.isPaired {
+                                        Button("Galaxy와 같은 코드입니다") { link.confirmPairing() }
+                                            .buttonStyle(.borderedProminent)
+                                            .watchLinkGlassEffect()
+                                    }
+                                }
+                                .padding(.top, 3)
+                            }
+                            if link.outboxCount > 0 {
+                                Label("전송 대기 \(link.outboxCount)개 · 암호화됨", systemImage: "arrow.up.circle")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if let stage = link.lastDeliveryStage {
+                                Text("최근 메시지 · \(stage.label)")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if let lastSeen = link.lastSeen {
+                                Text("마지막 통신 · \(lastSeen.formatted(date: .omitted, time: .shortened))")
+                                    .font(.caption2).foregroundStyle(.tertiary)
+                            }
                         }
-                        if let lastSeen = link.lastSeen {
-                            Text("마지막 통신: \(lastSeen.formatted(date: .omitted, time: .shortened))")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
+                        .padding(.vertical, 3)
+                    } header: {
+                        Text("연결 상태")
                     }
-                    Section("Galaxy 알림") {
-                        Label(link.notificationPermissionStatus, systemImage: "bell.badge")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button("워치 알림 허용") { link.requestNotificationPermission() }
-                            .buttonStyle(.bordered)
-                        Text("허용한 Galaxy 앱 알림과 답장을 표시합니다.")
-                            .font(.caption2).foregroundStyle(.secondary)
-                    }
-                    Section("기능") {
+
+                    Section("자주 쓰는 기능") {
                         NavigationLink("알림 · 답장") { NotificationList(link: link) }
-                        NavigationLink("전화 제어") { CallView(link: link) }
                         NavigationLink("건강 동기화") { HealthView(link: link) }
-                        NavigationLink("음악 · 폰 찾기") { DailyView(link: link) }
+                        NavigationLink("전화 제어") { CallView(link: link) }
+                        NavigationLink("음악 · 기기 찾기") { DailyView(link: link) }
                         NavigationLink("캘린더") { CalendarView(link: link) }
                         NavigationLink("날씨") { WeatherView(link: link) }
                         NavigationLink("연락처") { SharedContactsView(link: link) }
                         NavigationLink("Galaxy 카메라") { CameraRemoteView(link: link) }
                     }
+
+                    Section("Galaxy 알림") {
+                        Label(link.notificationPermissionStatus, systemImage: "bell.badge")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(link.apnsStatus).font(.caption2).foregroundStyle(.secondary)
+                        Button("워치 알림 허용") { link.requestNotificationPermission() }
+                            .buttonStyle(.bordered)
+                            .watchLinkGlassEffect()
+                        Text("허용한 Galaxy 앱 알림과 답장을 표시합니다. 원거리 generic alert는 WatchLink 앱 알림으로 표시되며, 원본 앱 identity는 복제하지 않습니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+
+                    Section("외출 인터넷") {
+                        TextField("HTTPS 확인 서버 주소", text: $internetProbeEndpoint)
+                            .textContentType(.URL)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        Button("워치에서 인터넷 확인") {
+                            Task { await link.probeWatchInternet(endpoint: internetProbeEndpoint) }
+                        }
+                        Text(link.internetProbeStatus)
+                            .font(.caption2).foregroundStyle(.secondary)
+                        if let checkedAt = link.internetProbeUpdatedAt {
+                            Text("직접 응답 확인 · \(checkedAt.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption2).foregroundStyle(.tertiary)
+                        }
+                        Text("Wi‑Fi·BLE·relay는 별도 경로입니다. 이 확인은 워치가 직접 HTTPS 응답을 받았을 때만 성공으로 표시합니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+
+                    Section("원거리 서버 · 고급") {
+                        TextField("HTTPS relay 주소", text: $relayBaseURL)
+                            .textContentType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        TextField("pair ID", text: $relayPairID).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        TextField("이 워치 device ID", text: $relayLocalDeviceID).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        TextField("Galaxy device ID", text: $relayRemoteDeviceID).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        SecureField("이 워치 전용 bearer token", text: $relayBearerToken)
+                            .textContentType(.password).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        Button("relay 설정 저장") {
+                            link.relayStatus = link.configureRelay(baseURL: relayBaseURL, pairID: relayPairID,
+                                localDeviceID: relayLocalDeviceID, remoteDeviceID: relayRemoteDeviceID,
+                                bearerToken: relayBearerToken)
+                            relayBearerToken = ""
+                        }
+                        Button("서버 연결 확인") { Task { await link.probeRelayServer() } }
+                        Text(link.relayStatus).font(.caption2).foregroundStyle(.secondary)
+                        Button("서버 pair 해제 및 relay 설정 삭제", role: .destructive) {
+                            Task { await link.clearRelaySettings() }
+                        }
+                        Text("Token은 Keychain에 저장됩니다. Galaxy에는 다른 device ID와 전용 token을 입력합니다. APNs 등록은 알림 권한 허용 후 시도하며, 실제 전송에는 공개 HTTPS relay와 Apple Push 자격 증명이 필요합니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+
+                    Section("페이스") {
+                        if let faceName = link.pendingWatchFaceName {
+                            Text("가져올 페이스 · \(faceName)").font(.caption)
+                            Button(link.isWatchFaceImporting ? "Apple로 가져오는 중…" : "Apple 페이스 라이브러리에 추가") {
+                                link.acceptWatchFaceImport()
+                            }
+                            .disabled(link.isWatchFaceImporting)
+                            .buttonStyle(.borderedProminent).watchLinkGlassEffect()
+                            Button("가져오기 취소", role: .cancel) { link.cancelWatchFaceImport() }
+                                .disabled(link.isWatchFaceImporting)
+                        } else {
+                            Text(link.watchFaceImportStatus.isEmpty
+                                ? "Galaxy에서 직접 선택한 .watchface 파일을 보내면 여기서 Apple에 추가할 수 있습니다."
+                                : link.watchFaceImportStatus)
+                        }
+                        Text("활성 페이스 읽기·자동 변경은 지원하지 않습니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                        Text("시계 페이스와 complication 호환성은 Apple이 검사합니다. 일부 face는 기기 또는 설치된 앱에 따라 추가되지 않을 수 있습니다.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+
                     Section("기기") {
                         Label("Galaxy 배터리", systemImage: link.galaxyCharging ? "battery.100percent.bolt" : "battery.50percent")
                         Text(link.galaxyBatteryPercent.map {
@@ -57,7 +158,7 @@ struct WatchLinkWatchApp: App {
                         } ?? "Galaxy 연결 후 상태를 받습니다")
                             .font(.caption).foregroundStyle(.secondary)
                             .contentTransition(.numericText())
-                            .animation(.snappy(duration: 0.24), value: link.galaxyBatteryPercent)
+                            .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: link.galaxyBatteryPercent)
                         if let updatedAt = link.galaxyBatteryUpdatedAt {
                             Text("업데이트 \(updatedAt.formatted(date: .omitted, time: .shortened))")
                                 .font(.caption2).foregroundStyle(.tertiary)
@@ -68,12 +169,13 @@ struct WatchLinkWatchApp: App {
                         } ?? "배터리 상태 확인 불가")
                             .font(.caption).foregroundStyle(.secondary)
                             .contentTransition(.numericText())
-                            .animation(.snappy(duration: 0.24), value: link.batteryPercent)
+                            .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: link.batteryPercent)
                         Button("Galaxy에 배터리 보내기") { link.sendBattery() }
                             .buttonStyle(.bordered)
                             .watchLinkGlassEffect()
                         Button("이 워치의 연결 정보 삭제", role: .destructive) { link.unpair() }
                     }
+
                     Section("개인정보") {
                         Toggle("알림 내용 가리기", isOn: Binding(
                             get: { link.hideNotificationContent },
@@ -88,17 +190,22 @@ struct WatchLinkWatchApp: App {
                 .navigationTitle("WatchLink")
             }
             .onAppear {
+                workoutDelegate.onAPNsDeviceToken = { token in
+                    Task { await link.registerAPNsDeviceToken(token) }
+                }
+                workoutDelegate.onAPNsRegistrationFailure = { reason in
+                    link.apnsStatus = "Apple APNs 등록 실패 · \(reason)"
+                }
                 link.setAppVisible(scenePhase == .active)
                 link.start()
             }
             .onChange(of: scenePhase) { _, phase in link.setAppVisible(phase == .active) }
-            .animation(.snappy(duration: 0.22), value: link.isPaired)
-            .animation(.snappy(duration: 0.22), value: link.notifications.count)
         }
         .backgroundTask(.bluetoothAlert) {
             await link.prepareForBackgroundBluetoothAlert()
         }
     }
+
 }
 
 private extension View {
@@ -237,16 +344,17 @@ private struct NotificationDetail: View {
                 Section("빠른 답장") {
                     ForEach(link.replyTemplates, id: \.self) { reply in
                         Button(reply) { link.reply(to: note.id, text: reply) }
-                            .disabled(!link.isPaired)
                     }
                 }
                 TextField("답장 받아쓰기 또는 입력", text: $replyText)
                 Button("답장 보내기") { link.reply(to: note.id, text: replyText); replyText = "" }
-                    .disabled(replyText.isEmpty || !link.isPaired)
+                    .disabled(replyText.isEmpty)
             }
-            Button("15분 미루기") { link.snooze(note.id, minutes: 15) }.disabled(!link.isPaired)
+            if note.canMarkRead {
+                Button("읽음 처리 요청") { link.markNotificationRead(note.id) }
+            }
+            Button("15분 미루기") { link.snooze(note.id, minutes: 15) }
             Button("Galaxy 알림 지우기", role: .destructive) { link.dismissNotification(note.id) }
-                .disabled(!link.isPaired)
             if let result = link.lastResult {
                 Text(result).font(.caption2).foregroundStyle(.secondary)
             }

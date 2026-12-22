@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +42,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -56,23 +63,38 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
+private fun watchLinkMotionEnabled(): Boolean = remember { android.animation.ValueAnimator.areAnimatorsEnabled() }
+
+@Composable
 internal fun WatchLinkGlassIconButton(
     backdrop: LayerBackdrop,
-    glyph: String,
+    iconResource: Int,
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (!isIosWatchLinkAppearance()) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = modifier.size(WatchLinkDesignTokens.HeaderButtonSize)
+                .semantics { contentDescription = description },
+        ) {
+            Icon(painter = painterResource(iconResource), contentDescription = null, modifier = Modifier.size(21.dp))
+        }
+        return
+    }
+    val motionEnabled = watchLinkMotionEnabled()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.72f, stiffness = 430f) else snap(),
         label = "glass-icon-press",
     )
     val haptics = LocalHapticFeedback.current
@@ -101,8 +123,12 @@ internal fun WatchLinkGlassIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, color = MaterialTheme.colorScheme.onBackground, fontSize = 21.sp,
-            fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Icon(
+            painter = painterResource(iconResource),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(21.dp),
+        )
     }
 }
 
@@ -114,42 +140,55 @@ internal fun WatchLinkGlassCapsule(
     modifier: Modifier = Modifier,
     backdrop: LayerBackdrop = rememberLayerBackdrop(),
 ) {
+    if (!isIosWatchLinkAppearance()) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Text(text, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
+        return
+    }
+    val motionEnabled = watchLinkMotionEnabled()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed && enabled) 0.975f else 1f,
-        spring(dampingRatio = 0.78f, stiffness = 460f),
+        if (pressed && enabled) 1.02f else 1f,
+        if (motionEnabled) spring(dampingRatio = 0.78f, stiffness = 460f) else snap(),
         label = "glass-capsule-press",
     )
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val haptics = LocalHapticFeedback.current
-    Box(modifier = modifier.heightIn(min = 50.dp)) {
+    val shape = RoundedCornerShape(WatchLinkDesignTokens.ControlCornerRadius)
+    Box(modifier = modifier.heightIn(min = WatchLinkDesignTokens.ControlMinimumHeight)) {
         // A sibling capture surface supplies real pixels to the glass reader. It never contains the reader.
         Box(
             Modifier.matchParentSize()
-                .clip(CircleShape)
+                .clip(shape)
                 .background(if (dark) Color(0xFF24272A) else Color(0xFFE5ECEB))
                 .layerBackdrop(backdrop)
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
+                .heightIn(min = WatchLinkDesignTokens.ControlMinimumHeight)
                 .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.55f }
                 .drawBackdrop(
                     backdrop = backdrop,
-                    shape = { CircleShape },
+                    shape = { shape },
                     highlight = { Highlight.Ambient.copy(alpha = if (dark) 0.96f else 0.74f) },
                     shadow = { Shadow(radius = 5.dp, color = Color.Black.copy(alpha = 0.14f)) },
                     onDrawSurface = { drawRect(if (dark) Color(0xFF4A4B50).copy(0.42f) else Color.White.copy(0.74f)) },
                     effects = {
-                        blur(9.dp.toPx())
-                        lens(refractionHeight = 6.dp.toPx(), refractionAmount = size.height * 0.28f,
-                            depthEffect = true, chromaticAberration = false)
+                        blur(2.dp.toPx())
+                        lens(refractionHeight = 12.dp.toPx(), refractionAmount = 24.dp.toPx(),
+                            depthEffect = true, chromaticAberration = true)
                     },
                 )
-                .border(1.dp, Color.White.copy(alpha = if (dark) 0.31f else 0.80f), CircleShape)
-                .clip(CircleShape)
+                .border(1.dp, Color.White.copy(alpha = if (dark) 0.31f else 0.80f), shape)
+                .clip(shape)
                 .clickable(enabled = enabled, interactionSource = interaction, indication = null) {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     onClick()
@@ -171,83 +210,171 @@ internal fun WatchLinkGlassSlider(
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
     description: String,
-    leadingGlyph: String = "◖",
+    leadingGlyph: String = "−",
+    trailingGlyph: String = "+",
+    tickFractions: List<Float> = emptyList(),
 ) {
+    if (!isIosWatchLinkAppearance()) {
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            modifier = modifier.semantics { contentDescription = description },
+        )
+        return
+    }
+    val motionEnabled = watchLinkMotionEnabled()
     val normalized = value.coerceIn(0f, 1f)
+    var dragFraction by remember { mutableFloatStateOf(normalized) }
+    var lastTickFraction by remember { mutableFloatStateOf(normalized) }
+    var isDragging by remember { mutableStateOf(false) }
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val haptics = LocalHapticFeedback.current
+    val restingProgress by animateFloatAsState(
+        targetValue = normalized,
+        animationSpec = if (motionEnabled) tween(90) else snap(),
+        label = "echo-slider-progress",
+    )
+    val progress = if (isDragging) dragFraction else restingProgress
+    val thumbScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.08f else 1f,
+        animationSpec = if (motionEnabled) spring(dampingRatio = 0.68f, stiffness = 520f) else snap(),
+        label = "echo-slider-thumb-scale",
+    )
     val backdrop = rememberLayerBackdrop()
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val track = if (dark) Color(0xFF28282D) else Color(0xFFE3E5E8)
-    val fill = if (dark) Color(0xFFE8EBEA) else Color(0xFF4A5553)
-    BoxWithConstraints(
+    val surface = if (dark) Color(0xFF1C1C1E) else Color.White
+    val track = if (dark) Color(0xFF787880).copy(alpha = 0.36f) else Color(0xFF787878).copy(alpha = 0.20f)
+    val fill = MaterialTheme.colorScheme.primary
+    val thumbWidthPx = with(LocalDensity.current) { WatchLinkDesignTokens.SliderThumbWidth.toPx() }
+    val shape = RoundedCornerShape(WatchLinkDesignTokens.ControlCornerRadius)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 58.dp)
+            .clip(shape)
+            .background(surface)
             .semantics {
                 contentDescription = description
-                progressBarRangeInfo = ProgressBarRangeInfo(normalized, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
                 setProgress { target ->
                     onValueChange(target.coerceIn(0f, 1f))
                     onValueChangeFinished()
                     true
                 }
             }
-            .pointerInput(onValueChange, onValueChangeFinished) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val widthPx = size.width.coerceAtLeast(1).toFloat()
-                    onValueChange((down.position.x / widthPx).coerceIn(0f, 1f))
-                    var lastX = down.position.x
-                    var dragging = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        val delta = change.positionChange().x
-                        if (kotlin.math.abs(delta) > 0.5f) {
-                            dragging = true
-                            lastX = change.position.x
-                            onValueChange((lastX / widthPx).coerceIn(0f, 1f))
-                            change.consume()
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                leadingGlyph,
+                Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+            )
+            BoxWithConstraints(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .pointerInput(thumbWidthPx) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val travel = (size.width - thumbWidthPx).coerceAtLeast(1f)
+                            fun fractionAt(x: Float): Float = ((x - thumbWidthPx / 2f) / travel).coerceIn(0f, 1f)
+                            fun crossedTick(from: Float, to: Float): Boolean = tickFractions.any { tick ->
+                                if (to >= from) tick > from && tick <= to else tick < from && tick >= to
+                            }
+                            dragFraction = fractionAt(down.position.x)
+                            if (crossedTick(normalized, dragFraction)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            lastTickFraction = dragFraction
+                            isDragging = true
+                            latestOnValueChange(dragFraction)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                if (kotlin.math.abs(change.positionChange().x) > 0.5f) {
+                                    val nextFraction = fractionAt(change.position.x)
+                                    if (crossedTick(lastTickFraction, nextFraction)) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    }
+                                    lastTickFraction = nextFraction
+                                    dragFraction = nextFraction
+                                    latestOnValueChange(dragFraction)
+                                    change.consume()
+                                }
+                            }
+                            isDragging = false
+                            latestOnValueChangeFinished()
                         }
                     }
-                    if (dragging || down.pressed) onValueChangeFinished()
-                }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val progress = normalized
-        val thumbX = (maxWidth - 34.dp).coerceAtLeast(0.dp) * progress
-        Box(Modifier.matchParentSize()) {
-            Canvas(Modifier.matchParentSize().layerBackdrop(backdrop)) {
-                val radius = size.height / 2f
-                drawRoundRect(track, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius))
-                val activeWidth = (size.width * progress).coerceIn(0f, size.width)
-                if (activeWidth > 0f) {
-                    drawRoundRect(fill, size = androidx.compose.ui.geometry.Size(activeWidth, size.height),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius))
-                }
-            }
-            Text(leadingGlyph, modifier = Modifier.align(Alignment.CenterStart).padding(start = 17.dp),
-                color = if (progress > 0.25f) (if (dark) Color(0xFF151719) else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 19.sp, fontWeight = FontWeight.Medium)
-            Box(
-                Modifier
-                    .offset(x = thumbX)
-                    .size(34.dp)
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { CircleShape },
-                        highlight = { Highlight.Ambient.copy(alpha = 0.95f) },
-                        shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.20f)) },
-                        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.54f)) },
-                        effects = {
-                            blur(5.dp.toPx())
-                            lens(refractionHeight = 5.dp.toPx(), refractionAmount = size.height * 0.32f,
-                                depthEffect = true, chromaticAberration = false)
-                        },
+                    .semantics {
+                        progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val thumbTravel = (maxWidth - WatchLinkDesignTokens.SliderThumbWidth).coerceAtLeast(0.dp)
+                Canvas(Modifier.fillMaxWidth().height(44.dp).layerBackdrop(backdrop)) {
+                    val thumbRadius = WatchLinkDesignTokens.SliderThumbWidth.toPx() / 2f
+                    val left = thumbRadius
+                    val right = (size.width - thumbRadius).coerceAtLeast(left)
+                    val trackWidth = right - left
+                    val trackHeightPx = WatchLinkDesignTokens.SliderTrackHeight.toPx()
+                    val top = (size.height - trackHeightPx) / 2f
+                    val corner = androidx.compose.ui.geometry.CornerRadius(trackHeightPx / 2f)
+                    drawRoundRect(
+                        track,
+                        topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                        size = androidx.compose.ui.geometry.Size(trackWidth, trackHeightPx),
+                        cornerRadius = corner,
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.78f), CircleShape)
-                    .align(Alignment.CenterStart)
+                    if (progress > 0f) {
+                        drawRoundRect(
+                            fill,
+                            topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                            size = androidx.compose.ui.geometry.Size(trackWidth * progress, trackHeightPx),
+                            cornerRadius = corner,
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .offset(x = thumbTravel * progress)
+                        .size(WatchLinkDesignTokens.SliderThumbWidth, WatchLinkDesignTokens.SliderThumbHeight)
+                        .graphicsLayer { scaleX = thumbScale; scaleY = thumbScale }
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { RoundedCornerShape(WatchLinkDesignTokens.ControlCornerRadius) },
+                            highlight = { Highlight.Ambient.copy(alpha = if (isDragging) 1f else 0.74f) },
+                            shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.08f)) },
+                            innerShadow = { InnerShadow(radius = 4.dp, alpha = if (isDragging) 0.14f else 0.05f) },
+                            onDrawSurface = { drawRect(Color.White.copy(alpha = if (dark) 0.86f else 0.96f)) },
+                            effects = {
+                                blur(8.dp.toPx() * if (isDragging) 0.25f else 0.75f)
+                                lens(
+                                    refractionHeight = 6.dp.toPx() * if (isDragging) 1f else 0.35f,
+                                    refractionAmount = size.height / 2f * if (isDragging) 1f else 0.35f,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            },
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.82f), RoundedCornerShape(WatchLinkDesignTokens.ControlCornerRadius))
+                        .align(Alignment.CenterStart)
+                )
+            }
+            Text(
+                trailingGlyph,
+                Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
             )
         }
     }
@@ -260,28 +387,51 @@ internal fun WatchLinkToggle(
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
+    insetPadding: androidx.compose.ui.unit.Dp = 16.dp,
     modifier: Modifier = Modifier,
 ) {
+    if (!isIosWatchLinkAppearance()) {
+        Row(
+            modifier = modifier.fillMaxWidth().heightIn(min = 58.dp)
+                .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(horizontal = insetPadding, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
+                description?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2)
+                }
+            }
+            Spacer(Modifier.width(WatchLinkDesignTokens.ControlColumnGap))
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
+        return
+    }
     val track = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+    val motionEnabled = watchLinkMotionEnabled()
     val thumbX by animateFloatAsState(if (checked) 1f else 0f,
-        spring(dampingRatio = 0.72f, stiffness = 560f), label = "switch-thumb")
+        if (motionEnabled) spring(dampingRatio = 0.72f, stiffness = 560f) else snap(), label = "switch-thumb")
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = WatchLinkDesignTokens.GroupRowMinimumHeight)
             .clip(RoundedCornerShape(16.dp))
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = insetPadding, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface)
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2)
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(WatchLinkDesignTokens.ControlColumnGap))
         Box(
             Modifier.size(50.dp, 30.dp)
                 .clip(CircleShape)
@@ -310,9 +460,19 @@ internal fun WatchBatteryRing(
     modifier: Modifier = Modifier,
     diameter: androidx.compose.ui.unit.Dp = 44.dp,
 ) {
-    val freshLevel = level?.takeIf { it in 0..100 && sampleAt != null && System.currentTimeMillis() - sampleAt <= 15 * 60_000L }
+    val motionEnabled = watchLinkMotionEnabled()
+    var freshnessNowMs by remember(sampleAt) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sampleAt) {
+        while (sampleAt != null) {
+            kotlinx.coroutines.delay(60_000L)
+            freshnessNowMs = System.currentTimeMillis()
+        }
+    }
+    val freshLevel = level?.takeIf {
+        it in 0..100 && BatteryFreshnessPolicy.isFresh(sampleAt, freshnessNowMs)
+    }
     val target = freshLevel?.div(100f) ?: 0f
-    val animated by animateFloatAsState(target, animationSpec = tween(220), label = "watch-battery-ring")
+    val animated by animateFloatAsState(target, animationSpec = tween(if (motionEnabled) 220 else 0), label = "watch-battery-ring")
     val color = when {
         freshLevel == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.56f)
         freshLevel <= 20 -> Color(0xFFFF453A)
@@ -339,7 +499,7 @@ internal fun WatchBatteryRing(
                     style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
-        Text(freshLevel?.let { "$it" } ?: "—", color = Color.White.copy(alpha = if (freshLevel == null) 0.64f else 0.96f),
+        Text(freshLevel?.let { "$it" } ?: "—", color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (freshLevel == null) 0.62f else 0.96f),
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -351,6 +511,7 @@ internal fun WatchArtwork(
     modifier: Modifier = Modifier,
     showWatchLinkFace: Boolean = true,
 ) {
+    val motionEnabled = watchLinkMotionEnabled()
     BoxWithConstraints(modifier = modifier) {
         val aspect = 1199f / 1312f
         val artWidth = minOf(maxWidth, maxHeight * aspect)
@@ -360,7 +521,7 @@ internal fun WatchArtwork(
                 painter = painterResource(R.drawable.watch_s7_41_al_starlight),
                 contentDescription = "투명 배경의 Apple Watch Series 7 41mm 스타라이트 알루미늄 외형 렌더",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
+                contentScale = ContentScale.Fit,
             )
             val maskX = artWidth * 0.274f
             val maskY = artHeight * 0.260f
@@ -375,7 +536,10 @@ internal fun WatchArtwork(
             ) {
                 AnimatedContent(
                     targetState = faceBitmap,
-                    transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(130)) },
+                    transitionSpec = {
+                        fadeIn(tween(if (motionEnabled) 190 else 0)) togetherWith
+                            fadeOut(tween(if (motionEnabled) 130 else 0))
+                    },
                     label = "watch-face-preview-crossfade",
                 ) { selectedFace ->
                     if (selectedFace != null) {
