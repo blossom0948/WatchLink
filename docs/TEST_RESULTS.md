@@ -1,5 +1,20 @@
 # 빌드 및 자동 검증 결과
 
+## WatchLink 0.8.0 update validation · 2026-12-22
+
+| 검사 | 결과 |
+|---|---|
+| `bash scripts/test.sh` | PASS · exit 0 |
+| Android JUnit / UI | PASS · 105 unit tests, 7 Android 16 emulator tests |
+| Android lint | PASS |
+| watchOS / iOS TestPeer generic build | PASS · compile only |
+| Swift / Python | PASS · 43 fixtures, 38 relay/transport tests |
+| GitHub Release APK URL | PASS · canonical `browser_download_url` returns APK; no query cache-buster |
+| APK identity / signer | v0.8.0 · versionCode 21 · signer matches public v0.7.6 |
+| Galaxy / Apple Watch field validation | NOT_RUN |
+
+The update manager regression test rejects query-modified release asset URLs. A public anonymous download of the final v0.8.0 asset was compared byte-for-byte with the locally built APK after release upload.
+
 ## V11 / WatchLink 0.7.9 · 2026-12-22
 
 | 검사 | 결과 |

@@ -84,12 +84,13 @@ internal object AppUpdateManager {
             val directory = File(context.cacheDir, "updates").apply { mkdirs() }
             val partial = File(directory, "WatchLink-update.apk.part")
             val apk = File(directory, "WatchLink-update.apk")
-            val requestUrl = cacheBustedDownloadUrl(release.downloadUrl)
-            val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+            val connection = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = true
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 setRequestProperty("Accept", "application/octet-stream")
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("User-Agent", "WatchLink-Android-Updater")
             }
             try {
@@ -196,7 +197,7 @@ internal object AppUpdateManager {
         val asset = selected ?: throw IllegalStateException("최신 Release에 ${AppUpdateRepository.APK_ASSET_NAME} 파일이 없습니다.")
         val downloadUrl = asset.getString("browser_download_url")
         val parsed = java.net.URI(downloadUrl)
-        require(parsed.scheme == "https" && parsed.host == "github.com" &&
+        require(parsed.scheme == "https" && parsed.host == "github.com" && parsed.rawQuery == null && parsed.rawFragment == null &&
             parsed.path.startsWith("/$owner/$repository/releases/download/")) {
             "Release APK 주소가 설정된 저장소와 일치하지 않습니다."
         }
@@ -215,13 +216,6 @@ internal object AppUpdateManager {
         )
         return if (compareVersions(latest, installed) > 0) AppUpdateCheck.Available(installed, release)
         else AppUpdateCheck.Current(installed, latest)
-    }
-
-    internal fun cacheBustedDownloadUrl(url: String): String {
-        val hasDownloadParameter = url.substringAfter('?', "").substringBefore('#')
-            .split('&').any { it.substringBefore('=') == "download" }
-        if (hasDownloadParameter) return url
-        return url + if ('?' in url) "&download=1" else "?download=1"
     }
 
     internal fun compareVersions(left: String, right: String): Int {

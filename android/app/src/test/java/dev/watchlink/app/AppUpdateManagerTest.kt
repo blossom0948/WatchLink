@@ -51,6 +51,10 @@ class AppUpdateManagerTest {
         assertEquals("0.2.0", check.release.version)
         assertEquals("업데이트 내용", check.release.notes)
         assertEquals("a".repeat(64), check.release.sha256)
+        assertEquals(
+            "https://github.com/example/WatchLink/releases/download/v0.2.0/WatchLink-android.apk",
+            check.release.downloadUrl,
+        )
     }
 
     @Test
@@ -70,16 +74,6 @@ class AppUpdateManagerTest {
         assertTrue(check is AppUpdateCheck.Current)
     }
 
-    @Test
-    fun addsCacheBusterToPublicReleaseAssetDownload() {
-        assertEquals(
-            "https://github.com/example/WatchLink/releases/download/v0.6.2/WatchLink-android.apk?download=1",
-            AppUpdateManager.cacheBustedDownloadUrl(
-                "https://github.com/example/WatchLink/releases/download/v0.6.2/WatchLink-android.apk",
-            ),
-        )
-    }
-
     @Test(expected = IllegalArgumentException::class)
     fun refusesReleaseAssetFromAnotherHost() {
         AppUpdateManager.parseLatestRelease(
@@ -93,6 +87,22 @@ class AppUpdateManagerTest {
             installedVersion = "0.1.0",
             owner = "example",
             repository = "watchlink",
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun refusesModifiedReleaseAssetUrlWithQueryParameters() {
+        AppUpdateManager.parseLatestRelease(
+            json = """
+                {"tag_name":"v0.2.0","assets":[{
+                  "name":"WatchLink-android.apk",
+                  "browser_download_url":"https://github.com/example/WatchLink/releases/download/v0.2.0/WatchLink-android.apk?download=1",
+                  "size":1234
+                }]}
+            """.trimIndent(),
+            installedVersion = "0.1.0",
+            owner = "example",
+            repository = "WatchLink",
         )
     }
 }

@@ -1,5 +1,20 @@
 # 빌드 기록
 
+## 2026-12-22 · WatchLink 0.8.0
+
+| 검사 | 결과 | 범위 |
+|---|---|---|
+| `bash scripts/test.sh` | PASS | Android build, unit/UI tests, lint, watchOS/iOS generic build, Swift smoke, Python relay tests |
+| Android JUnit / UI | PASS | 105 unit tests · 7 Android 16 emulator tests |
+| Swift / Python | PASS | 43 shared fixtures · 38 relay/transport tests |
+| APK identity | PASS | `dev.watchlink.app` v0.8.0 · versionCode 21 · debug build |
+| APK size / SHA-256 | PASS | 45,986,158 bytes · `0a68899c904cd4c5c5835184fabbbac61c7b7fa4e477f9eae65129c3f4ddcfe2` |
+| Public Release asset | PASS | `WatchLink-android.apk` is byte-for-byte identical to the locally tested APK |
+| APK signer | PASS | Matches public v0.7.6 release signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| Galaxy / Apple Watch | NOT_RUN | No physical device acceptance test |
+
+The in-app updater now downloads the canonical GitHub asset URL without adding a query parameter. GitHub returned HTTP 404 for the previous `?download=1` URL, while the canonical asset URL returned the expected APK and digest. The new release is the latest stable app update.
+
 ## 2026-12-22 · WatchLink 0.7.9
 
 | 검사 | 결과 | 범위 |
