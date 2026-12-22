@@ -13,7 +13,7 @@
 | APK identity / signer | v0.8.0 · versionCode 21 · signer matches public v0.7.6 |
 | Galaxy / Apple Watch field validation | NOT_RUN |
 
-The update manager regression test rejects query-modified release asset URLs. A public anonymous download of the final v0.8.0 asset was compared byte-for-byte with the locally built APK after release upload.
+The update manager regression test rejects query-modified release asset URLs. A public anonymous download of the final v0.8.0 asset was compared byte-for-byte with the locally built APK. Android 16 emulator update from v0.7.6 found v0.8.0, downloaded and verified it, and opened PackageInstaller. Google Play Protect then asked to submit the APK for scanning. That external submission and final install approval were not accepted in the app-updater flow. The same v0.8.0 APK was then installed separately with ADB, and the app launched as version 0.8.0.
 
 ## V11 / WatchLink 0.7.9 · 2026-12-22
 
