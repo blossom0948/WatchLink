@@ -1,5 +1,18 @@
 # 빌드 기록
 
+## 2026-12-22 · WatchLink 0.8.1
+
+| 검사 | 결과 | 범위 |
+|---|---|---|
+| `bash scripts/test.sh` | PASS | Android build, unit/UI tests, lint, watchOS/iOS generic build, Swift smoke, Python relay tests |
+| Android JUnit / UI | PASS | 105 unit tests · 7 Android 16 emulator tests |
+| Swift / Python | PASS | 43 shared fixtures · 38 relay/transport tests |
+| APK identity | PASS | `dev.watchlink.app` v0.8.1 · versionCode 22 · debug build |
+| APK size / SHA-256 | PASS | 45,986,266 bytes · `e5f6c0562d024a5ad82dd0c7b086ac9cc307c3c63d3657bf156641f1d6ae57db` |
+| APK signer | PASS | Matches public v0.7.6 release signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
+| GitHub Release asset | PENDING | Upload and anonymous-download byte comparison required |
+| Galaxy / Apple Watch | NOT_RUN | No physical device acceptance test |
+
 ## 2026-12-22 · WatchLink 0.8.0
 
 | 검사 | 결과 | 범위 |
@@ -10,6 +23,7 @@
 | APK identity | PASS | `dev.watchlink.app` v0.8.0 · versionCode 21 · debug build |
 | APK size / SHA-256 | PASS | 45,986,158 bytes · `0a68899c904cd4c5c5835184fabbbac61c7b7fa4e477f9eae65129c3f4ddcfe2` |
 | Public Release asset | PASS | `WatchLink-android.apk` is byte-for-byte identical to the locally tested APK |
+| In-app update | PASS · user confirmation pending | v0.7.6 on Android 16 found v0.8.0, downloaded and verified APK, then opened PackageInstaller. Play Protect requested an external scan, so final install confirmation was not approved. |
 | APK signer | PASS | Matches public v0.7.6 release signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
 | Galaxy / Apple Watch | NOT_RUN | No physical device acceptance test |
 

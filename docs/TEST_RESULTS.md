@@ -1,5 +1,20 @@
 # 빌드 및 자동 검증 결과
 
+## WatchLink 0.8.1 · 2026-12-22
+
+| 검사 | 결과 |
+|---|---|
+| `bash scripts/test.sh` | PASS · exit 0 |
+| Android JUnit / UI | PASS · 105 unit tests, 7 Android 16 emulator tests |
+| Android lint | PASS |
+| watchOS / iOS TestPeer generic build | PASS · compile only |
+| Swift / Python | PASS · 43 fixtures, 38 relay/transport tests |
+| V5 inventory | PASS · all 83 rows generate the in-app asset |
+| APK identity / SHA-256 | v0.8.1 · versionCode 22 · `e5f6c0562d024a5ad82dd0c7b086ac9cc307c3c63d3657bf156641f1d6ae57db` |
+| Physical Galaxy / Apple Watch | NOT_RUN |
+
+R01 is still marked partial. Earlier evidence on the Android 16 emulator verified Release lookup, download, SHA-256 and signer checks, and PackageInstaller launch. Play Protect requested a Google scan before final installation. That prompt was not accepted. This is not physical Galaxy acceptance evidence. The v0.8.1 local APK is built and its release asset still needs public upload/hash comparison.
+
 ## WatchLink 0.8.0 update validation · 2026-12-22
 
 | 검사 | 결과 |
