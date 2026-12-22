@@ -2,7 +2,7 @@
 
 ## 변경 사항
 
-- 83개 V5 기능 상태표의 R01 evidence를 최신 Release·APK 다운로드·서명 검사·PackageInstaller 진입 결과로 갱신했습니다.
+- 83개 V5 기능 상태표의 R01 evidence를 v0.8.0 Release 조회·APK 다운로드·서명 검사·PackageInstaller 진입 결과로 갱신했습니다. v0.8.1 Release 자체의 익명 APK 다운로드와 업데이트 경로 검증은 이 릴리스의 테스트 기록에 별도로 남겼습니다.
 - APK updater는 canonical GitHub asset URL만 사용합니다. Unsupported query/fragment가 붙은 주소는 거부합니다.
 - Android와 watchOS 버전을 0.8.1 / versionCode 22로 맞췄습니다.
 - v0.8.0의 durable relay, pairing, health, notifications, watch-face transfer, and simplified UI work를 유지합니다.

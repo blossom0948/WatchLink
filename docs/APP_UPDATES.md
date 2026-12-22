@@ -18,7 +18,7 @@
 4. Release API의 `browser_download_url`, `size`, `digest`를 앱이 확인합니다.
 5. APK는 최초 설치본과 동일한 서명 인증서로 빌드합니다. 다른 서명은 설치 전에 거부합니다.
 
-공개 원격 저장소는 [`blossom0948/WatchLink`](https://github.com/blossom0948/WatchLink)입니다. [v0.8.1 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.8.1)에는 `WatchLink-android.apk`와 source ZIP을 게시했습니다. v0.8.1 APK signer는 공개 v0.7.6 APK와 같습니다. Android 16 에뮬레이터에서 확인한 v0.8.0 업그레이드 경로는 Release 조회, APK 다운로드, SHA-256·서명 검증, PackageInstaller 진입까지 포함합니다. Google Play Protect가 외부 검사 제출을 요청했지만 승인하지 않았습니다. Galaxy 실기기의 설치와 Series 7 연결은 미검증입니다.
+공개 원격 저장소는 [`blossom0948/WatchLink`](https://github.com/blossom0948/WatchLink)입니다. [v0.8.1 Release](https://github.com/blossom0948/WatchLink/releases/tag/v0.8.1)에는 `WatchLink-android.apk`와 source ZIP을 게시했습니다. v0.8.1 APK signer는 공개 v0.7.6 APK와 같습니다. 익명 v0.8.1 APK 다운로드는 로컬 테스트 APK와 byte-for-byte 일치했습니다. Android 16 에뮬레이터에서 v0.8.0 앱이 v0.8.1을 조회·다운로드하고 SHA-256과 서명을 검사한 다음 PackageInstaller를 여는 것까지 확인했습니다. 설치 승인 화면에서는 중단했습니다. Galaxy 실기기의 설치와 Series 7 연결은 미검증입니다.
 
 현재 생성된 APK는 Android debug keystore 서명입니다. 이 Mac에서 후속 APK를 계속 만들면 기본 debug keystore가 유지되는 한 같은 서명으로 업데이트할 수 있습니다. 다른 Mac이나 GitHub Actions에서 빌드할 때 기본 debug keystore는 달라집니다. 그 경로를 쓰려면 별도 release keystore를 안전하게 보관하고 빌드 시스템에 비밀값으로 제공해야 합니다. 서명 키를 저장소나 APK와 함께 공개하면 안 됩니다.
 

@@ -11,9 +11,11 @@
 | Swift / Python | PASS · 43 fixtures, 38 relay/transport tests |
 | V5 inventory | PASS · all 83 rows generate the in-app asset |
 | APK identity / SHA-256 | v0.8.1 · versionCode 22 · `e5f6c0562d024a5ad82dd0c7b086ac9cc307c3c63d3657bf156641f1d6ae57db` |
+| Public release asset | PASS · anonymous download byte-for-byte matches local APK |
+| In-app update path | PASS · v0.8.0 emulator downloaded v0.8.1 and opened PackageInstaller · final installation not approved |
 | Physical Galaxy / Apple Watch | NOT_RUN |
 
-R01 is still marked partial. Earlier evidence on the Android 16 emulator verified Release lookup, download, SHA-256 and signer checks, and PackageInstaller launch. Play Protect requested a Google scan before final installation. That prompt was not accepted. This is not physical Galaxy acceptance evidence. The v0.8.1 local APK is built and its release asset still needs public upload/hash comparison.
+R01 is still marked partial. Earlier evidence on the Android 16 emulator verified Release lookup, download, SHA-256 and signer checks, and PackageInstaller launch. Play Protect requested a Google scan before final installation. That prompt was not accepted. This is not physical Galaxy acceptance evidence. The v0.8.1 APK asset was anonymously downloaded and matched byte-for-byte. The feature matrix embedded in v0.8.1 is a release-time snapshot, so this post-release v0.8.0 → v0.8.1 test is recorded here for the next matrix refresh.
 
 ## WatchLink 0.8.0 update validation · 2026-12-22
 

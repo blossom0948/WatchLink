@@ -10,7 +10,8 @@
 | APK identity | PASS | `dev.watchlink.app` v0.8.1 · versionCode 22 · debug build |
 | APK size / SHA-256 | PASS | 45,986,266 bytes · `e5f6c0562d024a5ad82dd0c7b086ac9cc307c3c63d3657bf156641f1d6ae57db` |
 | APK signer | PASS | Matches public v0.7.6 release signer `669674a2114fb59d85c56bba774b89fec9ce7f7ee79825769826130362a091c9` |
-| GitHub Release asset | PENDING | Upload and anonymous-download byte comparison required |
+| Public GitHub Release asset | PASS | Anonymous APK download matches the tested local APK byte-for-byte · SHA-256 verified |
+| In-app update | PASS · install approval NOT_RUN | Android 16 emulator v0.8.0 found v0.8.1, downloaded it, verified package/signature, and opened PackageInstaller. Install confirmation was not accepted. |
 | Galaxy / Apple Watch | NOT_RUN | No physical device acceptance test |
 
 ## 2026-12-22 · WatchLink 0.8.0
